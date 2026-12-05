@@ -2,6 +2,7 @@ import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
 import type { ResearchRequest } from '../research/types'
 import type { ProductionJob } from '../production/types'
+import type { SocialAccount, SocialPost } from '../social/types'
 
 /**
  * Backend REST sendiri (lihat server/pm-server.mjs). Aktif bila VITE_PM_API_URL diisi saat build/dev.
@@ -17,6 +18,11 @@ import type { ProductionJob } from '../production/types'
  *   GET    /api/production                   → ProductionJob[]     (STEP 11)
  *   PUT    /api/production/:id               ← ProductionJob
  *   DELETE /api/production/:id
+ *   GET    /api/posts                        → SocialPost[]        (STEP 12)
+ *   PUT    /api/posts/:id                    ← SocialPost
+ *   DELETE /api/posts/:id
+ *   GET    /api/accounts                     → SocialAccount[]     (tanpa password/token)
+ *   PUT    /api/accounts/:platform           ← SocialAccount
  * Pembaruan dibaca ulang berkala (polling 10 dtk) + segera setelah setiap penulisan.
  */
 export function createHttpRepository(base: string): ProjectRepository {
@@ -70,6 +76,24 @@ export function createHttpRepository(base: string): ProjectRepository {
     },
     async deleteProduction(id) {
       await req('DELETE', '/production/' + encodeURIComponent(id))
+    },
+    subscribePosts(next, error) {
+      return poll(() => req('GET', '/posts').then((d) => next(d as SocialPost[]), () => error('Backend tidak dapat dihubungi.')))
+    },
+    async savePost(x) {
+      await req('PUT', '/posts/' + encodeURIComponent(x.id), x)
+      emit()
+    },
+    async deletePost(id) {
+      await req('DELETE', '/posts/' + encodeURIComponent(id))
+      emit()
+    },
+    subscribeAccounts(next, error) {
+      return poll(() => req('GET', '/accounts').then((d) => next(d as SocialAccount[]), () => error('Backend tidak dapat dihubungi.')))
+    },
+    async saveAccount(a) {
+      await req('PUT', '/accounts/' + encodeURIComponent(a.id), a)
+      emit()
     },
     async deleteResearch(id) {
       await req('DELETE', '/research/' + encodeURIComponent(id))

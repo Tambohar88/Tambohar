@@ -132,6 +132,29 @@ docs/PRODUCTION_PROTOCOL.md  prosedur Claude di chat
   dengan ducking, pratinjau di browser; ekspor MP4 1080p 9:16 dan/atau 16:9.
 - **Penyimpanan**: file di penyimpanan artifact (`/_blob/<id>`), daftar di database cloud → tab **Produksi** bisa dibuka dari iPhone.
 
+## STEP 12 – Social Media Management & Approval System (`src/pm/social/`)
+
+```
+social/
+├── types.ts     paket media sosial, posting (status, log persetujuan, sidik isi), akun tujuan (tanpa password/token)
+├── catalog.ts   YouTube / Instagram / TikTok, batas resmi, kategori YouTube, status, panduan OAuth resmi
+├── pack.ts      prompt Claude, validasi paket, pemeriksaan batas, isi posting dari paket, sidik isi (postHash)
+├── publish.ts   registry penerbit OAuth + publishBlocker (syarat wajib sebelum unggah)
+└── videos.ts    pilihan video MP4 hasil render nyata (Pustaka Produksi)
+ui/SocialStudio.tsx (tugas Publikasi) · ui/Publishing.tsx (tab Publikasi: Persetujuan, Kalender, Akun & API)
+```
+
+- **Paket konten** (tugas Publikasi, proyek YouTube/Shorts/Instagram/TikTok): 3 judul YouTube, deskripsi, tag, kategori resmi YouTube,
+  caption Instagram & TikTok, hashtag, 3 ide thumbnail (+ prompt gambar), kategori konten, saran jadwal. Revisi per bagian, edit manual, versi.
+- **Persetujuan wajib**: “Siapkan publikasi” membuat posting berstatus *Menunggu persetujuan* (akun tujuan, video, jadwal, privasi).
+  Pratinjau gaya ponsel → **APPROVE / REVISE / CANCEL**; semua tindakan dicatat. Mengubah isi/akun/video/jadwal setelah APPROVE
+  menggugurkan persetujuan (sidik isi).
+- **Unggah hanya lewat API resmi + OAuth** (YouTube Data API `videos.insert`, Instagram API Meta Content Publishing, TikTok Content Posting API)
+  melalui server perantara yang menyimpan token. Belum ada penyambung terpasang → **NOT CONNECTED**, unggah ditahan & dicatat, tanpa hasil palsu.
+  Jalur manual: unduh video + salin teks → unggah di aplikasi → tempel tautan https → status *Diunggah manual*.
+- **Kalender konten** bulanan (ketuk tanggal), **Akun & API**: handle tujuan + panduan menghubungkan; tidak ada kolom password.
+- Penyimpanan: `posts/<id>`, `accounts/<platform>` di database cloud; backend REST: `/api/posts`, `/api/accounts` (menolak field password/token).
+
 ## Aturan untuk tahap berikutnya
 - Semua ukuran bangunan, zona, jalur jalan, dinding & pintu ada di `src/config/layout.ts`. Baca dari sana, jangan tulis angka manual.
 - Furnitur/robot/karakter ditambahkan sebagai komponen baru di `src/components/` lalu dipasang di `src/components/scene/Scene.tsx`.

@@ -25,6 +25,10 @@ import { researchToText } from './research/toText'
 import type { AudioSettings, ProductionJob, VideoPlan, VoSegment } from './production/types'
 import { normalizeProdResult, resultSummary, sanitizeSettings } from './production/build'
 import { deleteAsset } from './production/media'
+import { isSocialProject, social, socialOf } from './social/catalog'
+import { buildSocialPrompt, contentFromPack, packToText, parsePack, postHash, SECTION_LABEL as SOCIAL_LABEL } from './social/pack'
+import { publishBlocker, publisher, publisherStatus } from './social/publish'
+import type { PostAction, PostContent, PostMedia, SocialAccount, SocialPack, SocialPlatform, SocialPost, SocialSection } from './social/types'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
 
 /**
@@ -43,7 +47,11 @@ export interface RunningJob {
 export interface PMState {
   open: boolean
   view: PMView
-  tab: 'projects' | 'research' | 'production' | 'integrations'
+  tab: 'projects' | 'research' | 'production' | 'publish' | 'integrations'
+  /** STEP 12: rencana posting media sosial + akun tujuan */
+  posts: SocialPost[]
+  accounts: Partial<Record<SocialPlatform, SocialAccount>>
+  postView: { mode: 'queue' | 'calendar' | 'accounts'; id?: string; month?: string }
   /** STEP 11: pekerjaan produksi audio/video */
   production: ProductionJob[]
   prodView: { id?: string }
@@ -75,6 +83,9 @@ let state: PMState = {
   researchView: { mode: 'list' },
   production: [],
   prodView: {},
+  posts: [],
+  accounts: {},
+  postView: { mode: 'queue' },
   activeId: null,
   filter: 'all',
   query: '',
@@ -147,6 +158,14 @@ export function connectPM(): Promise<void> {
     )
     r.subscribeProduction(
       (items) => pm.set({ production: [...items].sort((a, b) => b.createdAt - a.createdAt) }),
+      (msg) => notify(msg, 'err'),
+    )
+    r.subscribePosts(
+      (items) => pm.set({ posts: [...items].sort((a, b) => (a.scheduledAt ?? 9e15) - (b.scheduledAt ?? 9e15) || b.createdAt - a.createdAt) }),
+      (msg) => notify(msg, 'err'),
+    )
+    r.subscribeAccounts(
+      (items) => pm.set({ accounts: Object.fromEntries(items.map((a) => [a.id, a])) }),
       (msg) => notify(msg, 'err'),
     )
     watchResults()
@@ -336,7 +355,7 @@ export function isRunning(projectId: string, dept: DeptId) {
 }
 
 /** Jalankan departemen dengan AI (Claude). `note` = catatan revisi → versi baru dari versi terakhir. */
-export async function runDept(projectId: string, dept: DeptId, note?: string, section: SectionKey | 'all' | VisualScope = 'all') {
+export async function runDept(projectId: string, dept: DeptId, note?: string, section: SectionKey | 'all' | VisualScope | SocialSection = 'all') {
   const key = jobKey(projectId, dept)
   if (state.running[key]) return
   const provider = textProvider()
@@ -368,12 +387,16 @@ export async function runDept(projectId: string, dept: DeptId, note?: string, se
     }
     vctx = { slots: sceneSlots(ref.script, ref.scriptSettings ?? settingsOf(p), vs.clipSec), scriptV: ref.v }
   }
-  const prompt = ss
+  // STEP 12: Publikasi untuk YouTube/Instagram/TikTok → paket media sosial terstruktur
+  const socialMode = dept === 'publikasi' && isSocialProject(p)
+  const prompt = socialMode
+    ? buildSocialPrompt(p, captured, revision && { ...revision, section: section as SocialSection })
+    : ss
     ? buildScriptPrompt(p, ss, captured.riset, revision && { ...revision, section: section as SectionKey | 'all' })
     : vs && vctx
       ? buildVisualPrompt(p, vs, vctx.slots, referenceVersion(p, captured.naskah)!.script!.title, revision && { ...revision, scope: section as VisualScope })
       : buildPrompt(p, dept, captured, revision)
-  const noteText = revision && section !== 'all' ? `[${section in SECTION_LABEL ? SECTION_LABEL[section as SectionKey] : section === 'characters' ? 'Karakter & latar' : 'Adegan ' + section.split(':')[1]}] ${note}` : note
+  const noteText = revision && section !== 'all' ? `[${socialMode ? SOCIAL_LABEL[section as SocialSection] : section in SECTION_LABEL ? SECTION_LABEL[section as SectionKey] : section === 'characters' ? 'Karakter & latar' : 'Adegan ' + section.split(':')[1]}] ${note}` : note
 
   const ctl = new AbortController()
   controllers.set(key, ctl)
@@ -418,6 +441,14 @@ export async function runDept(projectId: string, dept: DeptId, note?: string, se
         extra = { storyboard: sb, visualSettings: vs, slots: vctx.slots, scriptV: vctx.scriptV }
         info = ` · ${vctx.slots.length} adegan, ${vctx.slots.reduce((a, x) => a + x.clips, 0)} klip`
       } else extra = { storyboardError: 'Jawaban Claude tidak berformat storyboard terstruktur – teks disimpan apa adanya. Coba "Buat ulang".', scriptV: vctx.scriptV }
+    }
+    if (socialMode) {
+      const pack = parsePack(res.text)
+      if (pack) {
+        text = packToText(pack)
+        extra = { social: pack }
+        info = ` · ${socialOf(p).map((x) => social(x).label).join(', ')}`
+      } else extra = { socialError: 'Jawaban Claude tidak berformat paket media sosial – teks disimpan apa adanya. Coba "Buat ulang".' }
     }
     const { next, count } = await addVersion(projectId, dept, latestDoc(projectId, dept, doc), {
       text,
@@ -856,6 +887,226 @@ export async function linkProduction(jobId: string) {
   )
   await saveJobPatch(jobId, { linkedV: next })
   notify(`Hasil render masuk ke tugas sebagai v${next}`)
+}
+
+// ---------------------------------------------------------------- STEP 12 · Media Sosial & Persetujuan
+export function openPublish(view?: Partial<PMState['postView']>) {
+  pm.set({ open: true, view: 'dashboard', tab: 'publish', postView: { mode: 'queue', ...view } })
+  connectPM()
+}
+
+/** paket sosial yang diedit manual → versi baru (Review) */
+export async function saveSocialPack(projectId: string, pack: SocialPack, note?: string) {
+  const p = findProject(projectId)
+  if (!p) return
+  const { next, count } = await addVersion(
+    projectId,
+    'publikasi',
+    latestDoc(projectId, 'publikasi'),
+    { text: packToText(pack), source: 'manual', createdAt: Date.now(), note: note?.trim() || undefined, social: pack },
+    task(p, 'publikasi').approvedV,
+  )
+  await mutate(
+    projectId,
+    (x) => {
+      const t = task(x, 'publikasi')
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'manual', dept: 'publikasi', text: `Paket media sosial v${next} diedit manual${note ? ` – ${note.slice(0, 100)}` : ''}` },
+  )
+  notify(`Paket media sosial v${next} tersimpan`)
+}
+
+const findPost = (id: string) => state.posts.find((x) => x.id === id) ?? null
+const logEntry = (action: PostAction, note?: string) => ({ at: Date.now(), action, ...(note ? { note: note.slice(0, 500) } : {}) })
+
+async function putPost(x: SocialPost) {
+  pm.set({ posts: state.posts.some((y) => y.id === x.id) ? state.posts.map((y) => (y.id === x.id ? x : y)) : [x, ...state.posts] })
+  await write((r) => r.savePost(x))
+}
+
+export interface PostDraft {
+  platform: SocialPlatform
+  account: string
+  media: PostMedia | null
+  scheduledAt: number | null
+  privacy?: PostContent['privacy']
+}
+
+/** rencana posting dari paket yang disetujui → status MENUNGGU PERSETUJUAN (tidak ada unggah otomatis) */
+export async function createPosts(projectId: string, pack: SocialPack, packV: number | null, drafts: PostDraft[]): Promise<string[]> {
+  const p = findProject(projectId)
+  if (!p) throw new Error('Proyek tidak ditemukan.')
+  if (!drafts.length) throw new Error('Pilih minimal satu platform.')
+  const ids: string[] = []
+  for (const d of drafts) {
+    const now = Date.now()
+    const content = contentFromPack(pack, d.platform)
+    if (d.privacy) content.privacy = d.privacy
+    const x: SocialPost = {
+      schema: 1,
+      id: newId('post'),
+      projectId,
+      projectName: p.name,
+      platform: d.platform,
+      account: d.account.trim().slice(0, 120),
+      content,
+      media: d.media,
+      scheduledAt: d.scheduledAt,
+      status: 'pending',
+      approvedHash: null,
+      approvedAt: null,
+      packV,
+      publishedUrl: null,
+      error: null,
+      log: [logEntry('created', packV ? `Dari paket v${packV}` : undefined)],
+      createdAt: now,
+      updatedAt: now,
+    }
+    await putPost(x)
+    ids.push(x.id)
+  }
+  await mutate(projectId, () => {}, { type: 'social', dept: 'publikasi', text: `${drafts.length} rencana posting (${drafts.map((d) => social(d.platform).label).join(', ')}) dibuat – menunggu APPROVE` }).catch(() => {})
+  notify(`${drafts.length} posting menunggu persetujuan`)
+  return ids
+}
+
+async function patchPost(id: string, patch: Partial<SocialPost>, action: PostAction, note?: string) {
+  const cur = findPost(id)
+  if (!cur) throw new Error('Posting tidak ditemukan.')
+  const x: SocialPost = { ...cur, ...patch, log: [...cur.log, logEntry(action, note)].slice(-100), updatedAt: Date.now() }
+  await putPost(x)
+  return x
+}
+
+const FINAL: SocialPost['status'][] = ['published', 'manual', 'uploading']
+
+/** edit isi/akun/media/jadwal – persetujuan sebelumnya GUGUR (kembali menunggu persetujuan) */
+export async function editPost(id: string, patch: Partial<Pick<SocialPost, 'content' | 'account' | 'media' | 'scheduledAt'>>, note?: string) {
+  const cur = findPost(id)
+  if (!cur) return
+  if (FINAL.includes(cur.status)) throw new Error('Posting sudah diunggah – tidak bisa diubah.')
+  const next = { ...cur, ...patch }
+  if (postHash(next) === postHash(cur)) return
+  const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => JSON.stringify(patch[k]) !== JSON.stringify(cur[k]))
+  const onlySchedule = changed.length > 0 && changed.every((k) => k === 'scheduledAt')
+  const wasApproved = cur.status === 'approved'
+  await patchPost(id, { ...patch, status: cur.status === 'cancelled' ? 'cancelled' : 'pending', approvedHash: null, approvedAt: null, error: null }, onlySchedule ? 'rescheduled' : 'edited',
+    (note ? note + ' · ' : '') + (wasApproved ? 'persetujuan gugur – perlu APPROVE ulang' : ''))
+}
+
+export async function approvePost(id: string) {
+  const cur = findPost(id)
+  if (!cur) return
+  if (!['pending', 'revise', 'failed'].includes(cur.status)) throw new Error('Posting ini tidak dalam status menunggu persetujuan.')
+  if (!cur.account.trim()) throw new Error('Isi akun tujuan dulu.')
+  if (!cur.media) throw new Error('Pilih video dulu.')
+  await patchPost(id, { status: 'approved', approvedHash: postHash(cur), approvedAt: Date.now(), error: null }, 'approved', `${social(cur.platform).label} → ${cur.account}`)
+  notify('Posting disetujui (APPROVE)')
+}
+
+export async function revisePost(id: string, note: string) {
+  if (!note.trim()) throw new Error('Tulis catatan revisi.')
+  const cur = findPost(id)
+  if (!cur || FINAL.includes(cur.status)) return
+  await patchPost(id, { status: 'revise', approvedHash: null, approvedAt: null }, 'revise', note.trim())
+  await mutate(cur.projectId, () => {}, { type: 'social', dept: 'publikasi', text: `REVISE posting ${social(cur.platform).label}: "${note.trim().slice(0, 120)}"` }).catch(() => {})
+  notify('Ditandai perlu revisi')
+}
+
+export async function cancelPost(id: string, note?: string) {
+  const cur = findPost(id)
+  if (!cur || FINAL.includes(cur.status)) return
+  await patchPost(id, { status: 'cancelled', approvedHash: null, approvedAt: null }, 'cancelled', note?.trim())
+  notify('Posting dibatalkan (CANCEL)')
+}
+
+export async function reopenPost(id: string) {
+  const cur = findPost(id)
+  if (!cur || cur.status !== 'cancelled') return
+  await patchPost(id, { status: 'pending' }, 'reopened')
+}
+
+export async function deletePost(id: string) {
+  pm.set({ posts: state.posts.filter((x) => x.id !== id), postView: { ...state.postView, id: undefined } })
+  await write((r) => r.deletePost(id))
+  notify('Posting dihapus')
+}
+
+/**
+ * Jalankan unggah – HANYA setelah APPROVE, isi persis sama, dan akun tersambung OAuth.
+ * Tanpa penyambung: dicatat "upload_blocked" (NOT CONNECTED), status tetap Disetujui. Tidak pernah ada hasil palsu.
+ */
+export async function publishPost(id: string): Promise<boolean> {
+  const cur = findPost(id)
+  if (!cur) return false
+  const block = publishBlocker(cur)
+  if (block) {
+    await patchPost(id, { error: block }, 'upload_blocked', block)
+    notify(block, 'err')
+    return false
+  }
+  const pub = publisher(cur.platform)!
+  await patchPost(id, { status: 'uploading', error: null }, 'upload_started', publisherStatus(cur.platform).detail)
+  try {
+    const { url } = await pub.publish(cur, new AbortController().signal)
+    if (!/^https:\/\//.test(url)) throw new Error('Platform tidak mengembalikan URL posting.')
+    await patchPost(id, { status: 'published', publishedUrl: url }, 'published', url)
+    notify('Terunggah lewat API resmi')
+    return true
+  } catch (e) {
+    const msg = (e as Error).message || 'Unggah gagal.'
+    await patchPost(id, { status: 'failed', error: msg, approvedHash: null }, 'failed', msg)
+    notify(msg, 'err')
+    return false
+  }
+}
+
+/** pengguna mengunggah sendiri lewat aplikasi platform → catat tautannya (bukan klaim unggah otomatis) */
+export async function markManual(id: string, url: string) {
+  const cur = findPost(id)
+  if (!cur) return
+  if (cur.status !== 'approved') throw new Error('Setujui (APPROVE) posting dulu sebelum diunggah.')
+  const u = url.trim()
+  let ok = false
+  try {
+    ok = new URL(u).protocol === 'https:'
+  } catch {
+    ok = false
+  }
+  if (!ok) throw new Error('Tempel tautan posting (https://…) dari aplikasi platform.')
+  await patchPost(id, { status: 'manual', publishedUrl: u, error: null }, 'manual', u)
+  await mutate(cur.projectId, () => {}, { type: 'social', dept: 'publikasi', text: `${social(cur.platform).label}: diunggah manual oleh pengguna – ${u.slice(0, 120)}` }).catch(() => {})
+  notify('Dicatat: diunggah manual')
+}
+
+/** perbarui isi posting dari paket media sosial terbaru proyek (setelah REVISE di Departemen Publikasi) */
+export async function refreshPostFromPack(id: string) {
+  const cur = findPost(id)
+  if (!cur) return
+  const results = await loadResultsOnce(cur.projectId)
+  const vs = results.publikasi?.versions ?? []
+  const p = findProject(cur.projectId)
+  const approvedV = p?.tasks.find((t) => t.dept === 'publikasi')?.approvedV
+  const ref = [...vs].reverse().find((v) => v.social && v.v === approvedV) ?? [...vs].reverse().find((v) => v.social)
+  if (!ref?.social) throw new Error('Belum ada paket media sosial di proyek ini.')
+  const content = contentFromPack(ref.social, cur.platform)
+  content.privacy = cur.content.privacy
+  await editPost(id, { content }, `Isi diperbarui dari paket v${ref.v}`)
+  const x = findPost(id)
+  if (x) await putPost({ ...x, packV: ref.v })
+  notify(`Isi diperbarui dari paket v${ref.v} – tinjau lalu APPROVE`)
+}
+
+/** akun tujuan per platform – hanya nama/handle (tanpa password/token) */
+export async function saveAccount(platform: SocialPlatform, handle: string, note = '') {
+  const a: SocialAccount = { schema: 1, id: platform, handle: handle.trim().slice(0, 120), note: note.trim().slice(0, 300), updatedAt: Date.now() }
+  pm.set({ accounts: { ...state.accounts, [platform]: a } })
+  await write((r) => r.saveAccount(a))
+  notify(`Akun tujuan ${social(platform).label} disimpan`)
 }
 
 /** peringatan saat menutup halaman ketika AI masih bekerja */

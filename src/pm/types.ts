@@ -24,7 +24,7 @@ export interface Task {
 }
 
 export type HistoryType =
-  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored' | 'research' | 'production'
+  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored' | 'research' | 'production' | 'social'
 
 export interface HistoryEntry {
   at: number
@@ -36,6 +36,7 @@ export interface HistoryEntry {
 import type { ScriptDoc, ScriptSettings } from './script/types'
 import type { SceneSlot, Storyboard, VisualSettings } from './visual/types'
 import type { AudioSettings, VideoPlan } from './production/types'
+import type { SocialPack } from './social/types'
 
 export interface Project {
   schema: 1
@@ -93,6 +94,9 @@ export interface ResultVersion {
   storyboardError?: string
   /** STEP 11: pekerjaan produksi (file audio/video nyata) asal versi ini */
   productionId?: string
+  /** STEP 12: paket konten media sosial (judul YT, deskripsi, caption IG/TikTok, hashtag, ide thumbnail, kategori) */
+  social?: SocialPack
+  socialError?: string
 }
 
 export interface ResultDoc {

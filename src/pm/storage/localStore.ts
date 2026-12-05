@@ -2,6 +2,7 @@ import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
 import type { ResearchRequest } from '../research/types'
 import type { ProductionJob } from '../production/types'
+import type { SocialAccount, SocialPost } from '../social/types'
 
 /**
  * Cadangan untuk mode pengembangan lokal (`npm run dev` tanpa backend): localStorage browser.
@@ -12,6 +13,8 @@ export function createLocalRepository(prefix = 'neo-pm'): ProjectRepository {
   const RK = (id: string) => `${prefix}:results:${id}`
   const QK = prefix + ':research'
   const XK = prefix + ':production'
+  const SK = prefix + ':posts'
+  const AK = prefix + ':accounts'
   const read = <T,>(k: string, d: T): T => {
     try {
       const s = localStorage.getItem(k)
@@ -94,6 +97,36 @@ export function createLocalRepository(prefix = 'neo-pm'): ProjectRepository {
       const all = read<Record<string, ProductionJob>>(XK, {})
       delete all[id]
       write(XK, all)
+      emit()
+    },
+    subscribePosts(next) {
+      const f = () => next(Object.values(read<Record<string, SocialPost>>(SK, {})))
+      subs.add(f)
+      queueMicrotask(f)
+      return () => void subs.delete(f)
+    },
+    async savePost(x) {
+      const all = read<Record<string, SocialPost>>(SK, {})
+      all[x.id] = x
+      write(SK, all)
+      emit()
+    },
+    async deletePost(id) {
+      const all = read<Record<string, SocialPost>>(SK, {})
+      delete all[id]
+      write(SK, all)
+      emit()
+    },
+    subscribeAccounts(next) {
+      const f = () => next(Object.values(read<Record<string, SocialAccount>>(AK, {})))
+      subs.add(f)
+      queueMicrotask(f)
+      return () => void subs.delete(f)
+    },
+    async saveAccount(a) {
+      const all = read<Record<string, SocialAccount>>(AK, {})
+      all[a.id] = a
+      write(AK, all)
       emit()
     },
     async saveResult(projectId, doc) {

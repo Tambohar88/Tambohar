@@ -24,9 +24,9 @@ const MAX_BODY = 1_000_000
 const ID = /^[A-Za-z0-9_\-.~:@+]{1,120}$/
 const DEPTS = new Set(['riset', 'naskah', 'visual', 'audio', 'editing', 'publikasi'])
 
-let db = { projects: {}, results: {}, research: {}, production: {} }
+let db = { projects: {}, results: {}, research: {}, production: {}, posts: {}, accounts: {} }
 try {
-  db = { research: {}, production: {}, ...JSON.parse(await readFile(DATA, 'utf8')) }
+  db = { research: {}, production: {}, posts: {}, accounts: {}, ...JSON.parse(await readFile(DATA, 'utf8')) }
 } catch {
   /* database baru */
 }
@@ -126,6 +126,34 @@ createServer(async (req, res) => {
       }
       if (xid && req.method === 'DELETE') {
         delete db.production[xid]
+        await persist()
+        return send(res, 204)
+      }
+      return send(res, 405, { error: 'method_not_allowed' })
+    } catch (e) {
+      return send(res, e.message === 'too_large' ? 413 : 400, { error: e.message })
+    }
+  }
+  // STEP 12: rencana posting media sosial & akun tujuan (tidak ada password/token yang diterima)
+  const sm = url.pathname.match(/^\/api\/(posts|accounts)(?:\/([^/]+))?\/?$/)
+  if (sm) {
+    if (req.method === 'OPTIONS') return send(res, 204)
+    const col = sm[1]
+    const sid = sm[2] && decodeURIComponent(sm[2])
+    if (sid && !ID.test(sid)) return send(res, 400, { error: 'bad_id' })
+    try {
+      if (!sid && req.method === 'GET') return send(res, 200, Object.values(db[col]))
+      if (sid && req.method === 'PUT') {
+        const x = await readBody(req)
+        const okPlatform = ['youtube', 'instagram', 'tiktok'].includes(col === 'posts' ? x?.platform : x?.id)
+        const secret = /password|token|secret/i.test(Object.keys(x ?? {}).join(' '))
+        if (!x || x.schema !== 1 || x.id !== sid || !okPlatform || secret) return send(res, 400, { error: 'bad_' + col })
+        db[col][sid] = x
+        await persist()
+        return send(res, 200, { ok: true })
+      }
+      if (sid && req.method === 'DELETE' && col === 'posts') {
+        delete db.posts[sid]
         await persist()
         return send(res, 204)
       }

@@ -2,6 +2,7 @@ import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
 import type { ResearchRequest } from '../research/types'
 import type { ProductionJob } from '../production/types'
+import type { SocialAccount, SocialPost } from '../social/types'
 
 /* Bentuk minimal API `db` runtime artifact Claude yang dipakai di sini. */
 interface Snap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
@@ -20,7 +21,7 @@ const errText = (code: string) =>
 /**
  * Backend cloud: database artifact Claude (tersimpan di server Claude, bertahan walau halaman ditutup).
  * Aturan akses dideklarasikan pada artifact: hanya pemilik (dan editor yang diundang) yang bisa membaca/menulis.
- * Struktur: projects/<id> · projects/<id>/results/<departemen> · research/<id> (STEP 8) · production/<id> (STEP 11)
+ * Struktur: projects/<id> · projects/<id>/results/<departemen> · research/<id> (STEP 8) · production/<id> (STEP 11) · posts/<id> & accounts/<platform> (STEP 12)
  */
 export function createArtifactRepository(db: ArtifactDB): ProjectRepository {
   // satu penulisan pada satu waktu per dokumen (aturan runtime db)
@@ -83,6 +84,27 @@ export function createArtifactRepository(db: ArtifactDB): ProjectRepository {
     },
     deleteProduction(id) {
       return serial('production/' + id, () => db.collection('production').doc(id).delete())
+    },
+    subscribePosts(next, error) {
+      return db.collection('posts').onSnapshot(
+        (s) => next(s.docs.filter((d) => d.exists).map((d) => d.data() as unknown as SocialPost).filter((x) => x && x.schema === 1)),
+        (e) => error(errText(e.code)),
+      )
+    },
+    savePost(x) {
+      return serial('posts/' + x.id, () => db.collection('posts').doc(x.id).set(plain(x)))
+    },
+    deletePost(id) {
+      return serial('posts/' + id, () => db.collection('posts').doc(id).delete())
+    },
+    subscribeAccounts(next, error) {
+      return db.collection('accounts').onSnapshot(
+        (s) => next(s.docs.filter((d) => d.exists).map((d) => d.data() as unknown as SocialAccount).filter((x) => x && x.schema === 1)),
+        (e) => error(errText(e.code)),
+      )
+    },
+    saveAccount(a) {
+      return serial('accounts/' + a.id, () => db.collection('accounts').doc(a.id).set(plain(a)))
     },
     saveResult(projectId, doc) {
       return serial(`projects/${projectId}/results/${doc.dept}`, () => db.collection(`projects/${projectId}/results`).doc(doc.dept).set(plain(doc)))

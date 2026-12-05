@@ -45,6 +45,11 @@ const P: Record<string, string> = {
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
   pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  send: 'M3 11l18-8-8 18-2-8zM11 13l10-10',
+  fwd: 'M9 18l6-6-6-6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2',
+  user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3',
 }
 
 export type IconName = keyof typeof P

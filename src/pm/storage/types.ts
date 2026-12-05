@@ -1,6 +1,7 @@
 import type { Project, ResultDoc } from '../types'
 import type { ResearchRequest } from '../research/types'
 import type { ProductionJob } from '../production/types'
+import type { SocialAccount, SocialPost } from '../social/types'
 
 /**
  * Kontrak lapisan penyimpanan (backend). UI & logika hanya mengenal antarmuka ini,
@@ -29,6 +30,12 @@ export interface ProjectRepository extends RepoInfo {
   subscribeProduction(next: (items: ProductionJob[]) => void, error: (msg: string) => void): () => void
   saveProduction(j: ProductionJob): Promise<void>
   deleteProduction(id: string): Promise<void>
+  /** STEP 12: rencana posting media sosial (posts/<id>) & akun tujuan (accounts/<platform>, tanpa password/token) */
+  subscribePosts(next: (items: SocialPost[]) => void, error: (msg: string) => void): () => void
+  savePost(p: SocialPost): Promise<void>
+  deletePost(id: string): Promise<void>
+  subscribeAccounts(next: (items: SocialAccount[]) => void, error: (msg: string) => void): () => void
+  saveAccount(a: SocialAccount): Promise<void>
 }
 
 /** batas ukuran dokumen hasil (database artifact: 256 KiB per dokumen) */
