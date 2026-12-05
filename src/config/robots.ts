@@ -113,3 +113,18 @@ export const ROBOTS: RobotDef[] = [
 ]
 
 export const robotSelectId = (id: RobotId) => `robot-${id}`
+
+/**
+ * Robot bekerja di meja: titik kerja (lantai) tiap robot saat tugas Project Manager berjalan,
+ * dan jalur koridor (z) yang dipakai saat berjalan. Rute: lurus ke koridor → sepanjang koridor → lurus ke titik kerja.
+ * Titik kerja berada di lorong depan kursi baris selatan Workspace (z -1,6) dan sisi depan Main AI Control Desk.
+ * Koridor utama z [-1, 1,5] selalu kosong (WALKWAYS di layout.ts).
+ */
+export const WORK_SPOTS: Record<RobotId, { x: number; z: number; yaw: number; lane: number; desk: string }> = {
+  lumi: { x: -7.95, z: -1.6, yaw: Math.PI, lane: 0.35, desk: 'WS-01 · Neural Lab' },
+  pixi: { x: -6.0, z: -1.55, yaw: Math.PI, lane: 0.0, desk: 'WS-02 · Vision' },
+  orbit: { x: -4.05, z: -1.6, yaw: Math.PI, lane: 0.7, desk: 'WS-03 · Data Core' },
+  nexo: { x: -1.0, z: -1.45, yaw: Math.PI, lane: -0.45, desk: 'Main AI Control Desk' },
+  volt: { x: 1.0, z: -1.45, yaw: Math.PI, lane: 1.05, desk: 'Main AI Control Desk' },
+}
+export const TRAVEL_SPEED: Record<RobotId, number> = { nexo: 0.9, pixi: 1.2, volt: 1.8, lumi: 1.1, orbit: 1.0 }

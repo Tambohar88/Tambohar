@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, blink, glow, rounded } from './common'
+import { TRAVEL } from './travel'
 
 const DEF = ROBOTS.find((r) => r.id === 'volt')!
 const ID = robotSelectId('volt')
@@ -57,12 +58,17 @@ export function Volt() {
     // pola putar: pelan → drift cepat 360° setiap 6 detik → turbo saat bereaksi
     const cycle = t % 6
     const drift = cycle > 4.6 ? Math.sin(((cycle - 4.6) / 1.4) * Math.PI) : 0
-    const target = react > 0 ? 9 : selected ? 0.15 : 0.45 + drift * 4.5
+    const away = TRAVEL.volt.away
+    const target = away ? 0 : react > 0 ? 9 : selected ? 0.15 : 0.45 + drift * 4.5
     s.spin = THREE.MathUtils.damp(s.spin, target, 4, dt)
-    s.yaw += s.spin * dt
+    if (away) {
+      // menuju meja kerja: berhenti berputar, menghadap arah jalan
+      const k = Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2
+      s.yaw = THREE.MathUtils.damp(s.yaw, k, 6, dt)
+    } else s.yaw += s.spin * dt
     if (root.current) root.current.rotation.y = s.yaw
-    // roda berputar sesuai kecepatan putar (diferensial)
-    s.wheel += s.spin * dt * 4
+    // roda berputar sesuai kecepatan putar (diferensial) / kecepatan jalan
+    s.wheel += (s.spin + TRAVEL.volt.speed * 3) * dt * 4
     if (wheels.current)
       wheels.current.children.forEach((w, i) => {
         w.rotation.x = (i % 2 ? -1 : 1) * s.wheel

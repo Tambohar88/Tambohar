@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, blink, glow, rounded } from './common'
+import { TRAVEL } from './travel'
 
 const DEF = ROBOTS.find((r) => r.id === 'nexo')!
 const ID = robotSelectId('nexo')
@@ -60,11 +61,13 @@ export function Nexo() {
     if (!g) return
     const selected = studio.get().selected === ID
     const react = reactionLevel(ID)
-    const paused = t < s.pauseUntil || selected || react > 0
+    const away = TRAVEL.nexo.away
+    const paused = t < s.pauseUntil || selected || react > 0 || away
 
     // ---- gerak sepanjang lintasan ----
     s.speedK = THREE.MathUtils.damp(s.speedK, paused ? 0 : 1, 6, dt)
-    const step = (SPEED * s.speedK * dt) / len
+    // saat pergi ke meja kerja titik lintasan dibekukan (posisi rumah tetap)
+    const step = away ? 0 : (SPEED * s.speedK * dt) / len
     const prevU = s.u
     s.u = (s.u + step) % 1
     // berhenti di beberapa titik untuk "memeriksa" robot lain
@@ -76,8 +79,8 @@ export function Nexo() {
     curve.getTangentAt(s.u, tmp.tan)
     g.position.copy(tmp.p)
     // arah hadap: ikuti lintasan, atau menghadap kamera saat dipilih/bereaksi
-    let targetYaw = Math.atan2(tmp.tan.x, tmp.tan.z)
-    if (selected || react > 0) {
+    let targetYaw = away ? 0 : Math.atan2(tmp.tan.x, tmp.tan.z)
+    if ((selected || react > 0) && !away) {
       tmp.cam.copy(camera.position).sub(g.position)
       targetYaw = Math.atan2(tmp.cam.x, tmp.cam.z)
     }
@@ -87,8 +90,10 @@ export function Nexo() {
     g.rotation.y = s.yaw
 
     // ---- siklus langkah ----
-    s.phase += dt * 7.5 * s.speedK
-    const sw = Math.sin(s.phase) * 0.55 * s.speedK
+    // berjalan ke/dari meja kerja: langkah kaki ikut bergerak
+    const gait = away ? (TRAVEL.nexo.moving ? 1 : 0) : s.speedK
+    s.phase += dt * 7.5 * Math.max(s.speedK, gait)
+    const sw = Math.sin(s.phase) * 0.55 * Math.max(s.speedK, gait)
     if (legL.current) legL.current.rotation.x = sw
     if (legR.current) legR.current.rotation.x = -sw
     if (body.current) {

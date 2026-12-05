@@ -163,5 +163,7 @@ ui/SocialStudio.tsx (tugas Publikasi) · ui/Publishing.tsx (tab Publikasi: Perse
 ## Robot bekerja di kantor (`src/pm/robotWork.ts`)
 - Status robot 3D diturunkan dari pekerjaan nyata Project Manager: AI berjalan → robot departemen **bekerja**
   (label tugas, cincin lantai berdenyut, cincin & kepingan data); antrean untuk Claude / posting menunggu APPROVE → **menunggu** (oranye).
+- Robot yang bekerja **berjalan lewat koridor ke meja kerjanya** (`WORK_SPOTS` di `config/robots.ts`): LUMI → WS-01, PIXI → WS-02,
+  ORBIT → WS-03, NEXO & VOLT → Main AI Control Desk; selesai → kembali ke area robot (`components/robots/travel.tsx`).
 - Panel "robot bekerja" di kantor (ketuk → kamera menuju robot, **Buka** → proyeknya) dan tombol **Lihat di kantor** di Project Manager;
   pekerjaan AI tetap berjalan saat panel ditutup.

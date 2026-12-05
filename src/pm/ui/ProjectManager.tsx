@@ -1,6 +1,6 @@
-import { ROBOTS, robotSelectId } from '../../config/robots'
+import { ROBOTS, WORK_SPOTS } from '../../config/robots'
 import { cameraCommands, studio } from '../../state/store'
-import { ROBOT_LIVE, useRobotWork } from '../../components/robots/common'
+import { useRobotWork } from '../../components/robots/common'
 import { useEffect } from 'react'
 import { Icon } from '../../components/ui/icons'
 import { closePM, connectPM, pm, usePM } from '../pmStore'
@@ -84,13 +84,10 @@ function OfficeBar() {
   const list = ROBOTS.filter((r) => work[r.id]?.state === 'working')
   if (!list.length) return null
   const see = () => {
-    const sid = robotSelectId(list[0].id)
+    const sp = WORK_SPOTS[list[0].id]
     closePM()
-    studio.set({ selected: sid })
-    window.setTimeout(() => {
-      const p = ROBOT_LIVE[sid]?.pos
-      cameraCommands.focusPoint(p ? p.x : 6, p ? p.z : -3.5, 3.2)
-    }, 60)
+    studio.set({ selected: null })
+    window.setTimeout(() => cameraCommands.focusPoint(sp.x, sp.z - 0.6, 3.6), 60)
   }
   return (
     <div className="pm-office" data-office-bar>
@@ -99,7 +96,7 @@ function OfficeBar() {
         {list.map((r) => (
           <b key={r.id} style={{ color: r.color }}>{r.name} · {work[r.id]!.text}</b>
         ))}
-        <small>Robot sedang bekerja di kantor – Anda boleh menutup panel ini, pekerjaan tetap berjalan.</small>
+        <small>Robot berjalan ke meja kerjanya di kantor – Anda boleh menutup panel ini, pekerjaan tetap berjalan.</small>
       </span>
       <button className="pm-btn sm" onClick={see} data-see-office>Lihat di kantor</button>
     </div>

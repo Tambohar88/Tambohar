@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, additive, blink, glow } from './common'
+import { TRAVEL } from './travel'
 
 const DEF = ROBOTS.find((r) => r.id === 'pixi')!
 const ID = robotSelectId('pixi')
@@ -53,13 +54,14 @@ export function Pixi() {
     const react = reactionLevel(ID)
     const s = st.current
     // gerak melingkar (melambat saat dipilih)
-    const speed = selected ? 0.12 : 0.5
+    const away = TRAVEL.pixi.away
+    const speed = away ? 0 : selected ? 0.12 : 0.5
     s.a += speed * dt
     g.position.set(center[0] + Math.cos(s.a) * radius, 0, center[1] + Math.sin(s.a) * radius)
-    g.rotation.y = -s.a // menghadap arah gerak (tangen)
+    g.rotation.y = away ? 0 : -s.a // menghadap arah gerak (tangen); saat ke meja kerja mengikuti arah jalan
     if (float.current) {
       float.current.position.y = height + Math.sin(t * 2.2) * 0.05 + react * 0.12
-      float.current.rotation.z = -0.22 * (speed / 0.5) + Math.sin(t * 1.3) * 0.04 // banking ke dalam lingkaran
+      float.current.rotation.z = -0.22 * (speed / 0.5) * (TRAVEL.pixi.away ? 0 : 1) + Math.sin(t * 1.3) * 0.04 // banking ke dalam lingkaran
       // salto saat bereaksi
       s.flip = react > 0 ? (1 - react) * Math.PI * 2 : 0
       float.current.rotation.x = s.flip

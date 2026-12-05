@@ -1,4 +1,4 @@
-import { ROBOTS, robotSelectId, type RobotId } from '../../config/robots'
+import { ROBOTS, robotSelectId, WORK_SPOTS, type RobotId } from '../../config/robots'
 import { cameraCommands, studio } from '../../state/store'
 import { openPM, usePM } from '../../pm/pmStore'
 import { ROBOT_LIVE, useRobotWork } from '../robots/common'
@@ -16,7 +16,9 @@ export function WorkDock() {
     const sid = robotSelectId(id)
     const p = ROBOT_LIVE[sid]?.pos
     studio.set({ selected: sid })
-    cameraCommands.focusPoint(p ? p.x : 6, p ? p.z : -3.5, 2.6)
+    // robot yang bekerja berjalan ke meja kerjanya → kamera menuju meja itu
+    if (work[id]?.state === 'working') cameraCommands.focusPoint(WORK_SPOTS[id].x, WORK_SPOTS[id].z - 0.6, 3.6)
+    else cameraCommands.focusPoint(p ? p.x : 6, p ? p.z : -3.5, 2.6)
   }
   return (
     <div className="work-dock hide-immersive" role="status" aria-label="Robot yang sedang bekerja" data-work-dock>

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, additive, blink, glow, rounded } from './common'
+import { TRAVEL } from './travel'
 
 const DEF = ROBOTS.find((r) => r.id === 'lumi')!
 const ID = robotSelectId('lumi')
@@ -54,7 +55,7 @@ export function Lumi() {
     }
     if (yawG.current) {
       // menoleh pelan; menghadap kamera saat dipilih
-      const look = selected || react > 0 ? Math.atan2(camera.position.x - px, camera.position.z - pz) : Math.sin(t * 0.35) * 1.2
+      const look = TRAVEL.lumi.away ? 0 : selected || react > 0 ? Math.atan2(camera.position.x - px, camera.position.z - pz) : Math.sin(t * 0.35) * 1.2
       let d = look - yawG.current.rotation.y
       d = Math.atan2(Math.sin(d), Math.cos(d))
       yawG.current.rotation.y += d * (1 - Math.exp(-3 * dt))
