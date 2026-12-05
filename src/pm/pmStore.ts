@@ -22,6 +22,9 @@ import type { SceneSlot, Storyboard, VisualSettings } from './visual/types'
 import { referenceVersion } from './ai/prompt'
 import { normalizeResult } from './research/validate'
 import { researchToText } from './research/toText'
+import type { AudioSettings, ProductionJob, VideoPlan, VoSegment } from './production/types'
+import { normalizeProdResult, resultSummary, sanitizeSettings } from './production/build'
+import { deleteAsset } from './production/media'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
 
 /**
@@ -40,7 +43,10 @@ export interface RunningJob {
 export interface PMState {
   open: boolean
   view: PMView
-  tab: 'projects' | 'research' | 'integrations'
+  tab: 'projects' | 'research' | 'production' | 'integrations'
+  /** STEP 11: pekerjaan produksi audio/video */
+  production: ProductionJob[]
+  prodView: { id?: string }
   /** STEP 8: Departemen Riset */
   research: ResearchRequest[]
   researchView: { mode: 'list' | 'create' | 'detail'; id?: string; prefill?: Partial<ResearchInput> }
@@ -67,6 +73,8 @@ let state: PMState = {
   tab: 'projects',
   research: [],
   researchView: { mode: 'list' },
+  production: [],
+  prodView: {},
   activeId: null,
   filter: 'all',
   query: '',
@@ -135,6 +143,10 @@ export function connectPM(): Promise<void> {
     )
     r.subscribeResearch(
       (items) => pm.set({ research: [...items].sort((a, b) => b.createdAt - a.createdAt) }),
+      (msg) => notify(msg, 'err'),
+    )
+    r.subscribeProduction(
+      (items) => pm.set({ production: [...items].sort((a, b) => b.createdAt - a.createdAt) }),
       (msg) => notify(msg, 'err'),
     )
     watchResults()
@@ -718,6 +730,132 @@ export async function forwardResearch(researchId: string, projectId: string) {
   )
   await saveResearchPatch(researchId, { forwardedTo: [...new Set([...(r.forwardedTo ?? []), projectId])] })
   notify(`Riset diteruskan ke "${p.name}" (v${next})`)
+}
+
+// ---------------------------------------------------------------- STEP 11 · Produksi Audio & Video
+export function openProduction(id?: string) {
+  pm.set({ open: true, view: 'dashboard', tab: 'production', prodView: id ? { id } : {} })
+  connectPM()
+}
+
+export async function setAudioSettings(projectId: string, a: AudioSettings) {
+  const p = findProject(projectId)
+  if (!p || JSON.stringify(p.audioSettings) === JSON.stringify(a)) return
+  await mutate(projectId, (x) => (x.audioSettings = a))
+}
+
+/** simpan rencana edit video (urutan, durasi, transisi, subtitle, media, musik, format) */
+export async function saveVideoPlan(projectId: string, plan: VideoPlan, entry?: string) {
+  const p = findProject(projectId)
+  if (!p) return
+  const clean: VideoPlan = { ...plan, settings: sanitizeSettings(plan.settings), updatedAt: Date.now() }
+  if (JSON.stringify({ ...p.videoPlan, updatedAt: 0 }) === JSON.stringify({ ...clean, updatedAt: 0 })) return
+  await mutate(projectId, (x) => (x.videoPlan = clean), entry ? { type: 'edited', dept: 'editing', text: entry } : undefined)
+}
+
+const findJob = (id: string) => state.production.find((j) => j.id === id) ?? null
+
+/** kirim pekerjaan produksi ke antrean (dirender Claude di container cloud) */
+export async function createProduction(
+  kind: 'audio' | 'video',
+  projectId: string,
+  data: { title: string; audio: AudioSettings; segments?: VoSegment[]; plan?: VideoPlan; scriptV?: number | null },
+): Promise<string> {
+  const p = findProject(projectId)
+  if (!p) throw new Error('Proyek tidak ditemukan.')
+  if (kind === 'audio' && !data.segments?.some((s) => s.text.trim())) throw new Error('Tidak ada teks voice over.')
+  if (kind === 'video' && !data.plan?.scenes.some((s) => s.include)) throw new Error('Tidak ada adegan untuk dirender.')
+  const now = Date.now()
+  const j: ProductionJob = {
+    schema: 1,
+    id: newId('pr'),
+    kind,
+    projectId,
+    projectName: p.name,
+    title: data.title.trim().slice(0, 120) || p.name,
+    status: 'queued',
+    createdAt: now,
+    updatedAt: now,
+    audio: data.audio,
+    ...(kind === 'audio' ? { segments: data.segments!.map((s) => ({ ...s, text: s.text.slice(0, 4000) })) } : {}),
+    ...(kind === 'video' ? { video: { settings: sanitizeSettings(data.plan!.settings), scenes: data.plan!.scenes } } : {}),
+    scriptV: data.scriptV ?? null,
+    result: null,
+    linkedV: null,
+  }
+  pm.set({ production: [j, ...state.production] })
+  await write((r) => r.saveProduction(j))
+  const dept: DeptId = kind === 'audio' ? 'audio' : 'editing'
+  await mutate(projectId, () => {}, { type: 'production', dept, text: `${kind === 'audio' ? 'Render voice over' : 'Render video'} dikirim ke antrean – menunggu Claude` }).catch(() => {})
+  notify('Pekerjaan produksi dibuat – minta Claude merendernya')
+  return j.id
+}
+
+async function saveJobPatch(id: string, patch: Partial<ProductionJob>) {
+  const cur = findJob(id)
+  if (!cur) throw new Error('Pekerjaan produksi tidak ditemukan.')
+  const j = { ...cur, ...patch, updatedAt: Date.now() }
+  pm.set({ production: state.production.map((x) => (x.id === id ? j : x)) })
+  await write((r) => r.saveProduction(j))
+}
+
+export async function requeueProduction(id: string, note: string) {
+  await saveJobPatch(id, { status: 'queued', note: note.trim() || null, error: null, startedAt: null, worker: null })
+  notify('Render ulang diminta – minta Claude menjalankannya')
+}
+
+/** hapus pekerjaan; `withFiles` = hapus juga file hasil dari penyimpanan (tidak bisa dibatalkan) */
+export async function deleteProduction(id: string, withFiles: boolean) {
+  const j = findJob(id)
+  if (!j) return
+  if (withFiles) {
+    const res = normalizeProdResult(j.result)
+    for (const f of res?.files ?? []) {
+      await deleteAsset(f.assetId)
+      if (f.posterId) await deleteAsset(f.posterId)
+    }
+  }
+  pm.set({ production: state.production.filter((x) => x.id !== id), prodView: {} })
+  await write((r) => r.deleteProduction(id))
+  notify(withFiles ? 'Pekerjaan & file hasil dihapus' : 'Pekerjaan dihapus dari daftar')
+}
+
+/** masukkan hasil render ke tugas proyek (Audio / Editing) sebagai versi baru → Review */
+export async function linkProduction(jobId: string) {
+  const j = findJob(jobId)
+  if (!j?.projectId) throw new Error('Pekerjaan tidak terhubung ke proyek.')
+  const p = findProject(j.projectId)
+  if (!p) throw new Error('Proyek tidak ditemukan.')
+  const res = normalizeProdResult(j.result)
+  if (j.status !== 'done' || !res) throw new Error('Render belum selesai.')
+  const dept: DeptId = j.kind === 'audio' ? 'audio' : 'editing'
+  if (!p.tasks.some((t) => t.dept === dept))
+    await mutate(p.id, (x) => {
+      x.tasks = DEPT_ORDER.filter((d) => d === dept || x.tasks.some((t) => t.dept === d)).map((d) => x.tasks.find((t) => t.dept === d) ?? newTask(d, Date.now()))
+    })
+  const results = await loadResultsOnce(p.id)
+  const approvedV = findProject(p.id)!.tasks.find((t) => t.dept === dept)!.approvedV
+  const { next, count } = await addVersion(p.id, dept, results[dept], {
+    text: resultSummary(j.kind, j.title, res, j.audio),
+    source: 'production',
+    createdAt: Date.now(),
+    model: 'Claude · render cloud',
+    note: `Hasil render: ${j.title}`,
+    productionId: j.id,
+  }, approvedV)
+  await mutate(
+    p.id,
+    (x) => {
+      const t = task(x, dept)
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'production', dept, text: `${j.kind === 'audio' ? 'Voice over' : 'Video'} hasil render dimasukkan sebagai v${next} (${res.files.length} file, ${res.durationSec.toFixed(1)} dtk) – review lalu setujui` },
+  )
+  await saveJobPatch(jobId, { linkedV: next })
+  notify(`Hasil render masuk ke tugas sebagai v${next}`)
 }
 
 /** peringatan saat menutup halaman ketika AI masih bekerja */

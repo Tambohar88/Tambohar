@@ -33,8 +33,8 @@ export interface MediaProvider {
 export const MEDIA_INTEGRATIONS: { id: MediaIntegrationId; name: string; purpose: string; needs: string }[] = [
   { id: 'image-gen', name: 'Generator Gambar', purpose: 'Membuat gambar adegan & thumbnail dari prompt storyboard', needs: 'API generator gambar + server perantara' },
   { id: 'video-gen', name: 'Generator Video', purpose: 'Membuat klip video dari prompt animasi (mis. Google Flow/Veo, Runway, Kling)', needs: 'API generator video + server perantara' },
-  { id: 'tts', name: 'Text-to-Speech', purpose: 'Merekam voice over dari skrip VO', needs: 'API TTS + server perantara' },
-  { id: 'video-render', name: 'Render Video', purpose: 'Menyusun klip, VO, musik & subtitle menjadi file video', needs: 'API/servis render video' },
+  { id: 'tts', name: 'Text-to-Speech', purpose: 'Voice over bahasa Indonesia (pria/wanita, kecepatan, nada, intonasi) → MP3/WAV', needs: 'Tersambung: eSpeak NG + MBROLA, dirender Claude di cloud (STEP 11)' },
+  { id: 'video-render', name: 'Render Video', purpose: 'Menggabungkan klip, VO, musik & subtitle menjadi MP4 9:16 / 16:9 1080p', needs: 'Tersambung: ffmpeg, dirender Claude di cloud (STEP 11)' },
   { id: 'publish-api', name: 'Unggah ke Platform', purpose: 'Mengunggah & menjadwalkan posting otomatis', needs: 'Akses API resmi tiap platform (OAuth)' },
 ]
 
@@ -44,7 +44,17 @@ export function registerMediaProvider(p: MediaProvider) {
   registry.set(p.id, p)
 }
 
+/**
+ * STEP 11: TTS & render video NYATA lewat antrean produksi – Claude di percakapan merender di container cloud
+ * (eSpeak NG + MBROLA, ffmpeg) lalu mengunggah file ke penyimpanan artifact. Tidak instan: menunggu Claude.
+ */
+const QUEUE_BACKED: Partial<Record<MediaIntegrationId, string>> = {
+  tts: 'Antrean produksi → Claude merender di cloud (eSpeak NG + MBROLA id1). Buka Studio Audio di tugas Audio.',
+  'video-render': 'Antrean produksi → Claude merender di cloud (ffmpeg, MP4 H.264/AAC). Buka Studio Video di tugas Editing.',
+}
+
 export function mediaStatus(id: MediaIntegrationId): ProviderStatus {
+  if (QUEUE_BACKED[id]) return { state: 'ready', detail: QUEUE_BACKED[id]! }
   const p = registry.get(id)
   return p ? p.status() : { state: 'not-configured', detail: 'Belum terhubung – API belum tersedia.' }
 }

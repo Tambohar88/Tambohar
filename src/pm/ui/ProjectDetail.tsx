@@ -8,7 +8,7 @@ import { Progress, StatusBadge } from './common'
 import { TaskCard } from './TaskCard'
 
 const H_ICON: Record<HistoryType, string> = {
-  created: 'plus', edited: 'edit', run: 'play', result: 'spark', manual: 'edit', revision: 'revise', approved: 'check', reopened: 'history', completed: 'check', error: 'close', restored: 'history', research: 'search',
+  created: 'plus', edited: 'edit', run: 'play', result: 'spark', manual: 'edit', revision: 'revise', approved: 'check', reopened: 'history', completed: 'check', error: 'close', restored: 'history', research: 'search', production: 'film',
 }
 
 export function ProjectDetail({ id }: { id: string }) {

@@ -1,5 +1,6 @@
 import type { Project, ResultDoc } from '../types'
 import type { ResearchRequest } from '../research/types'
+import type { ProductionJob } from '../production/types'
 
 /**
  * Kontrak lapisan penyimpanan (backend). UI & logika hanya mengenal antarmuka ini,
@@ -24,6 +25,10 @@ export interface ProjectRepository extends RepoInfo {
   subscribeResearch(next: (items: ResearchRequest[]) => void, error: (msg: string) => void): () => void
   saveResearch(r: ResearchRequest): Promise<void>
   deleteResearch(id: string): Promise<void>
+  /** STEP 11: pekerjaan produksi audio/video (production/<id>) */
+  subscribeProduction(next: (items: ProductionJob[]) => void, error: (msg: string) => void): () => void
+  saveProduction(j: ProductionJob): Promise<void>
+  deleteProduction(id: string): Promise<void>
 }
 
 /** batas ukuran dokumen hasil (database artifact: 256 KiB per dokumen) */

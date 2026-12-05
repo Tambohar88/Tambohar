@@ -1,6 +1,7 @@
 import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
 import type { ResearchRequest } from '../research/types'
+import type { ProductionJob } from '../production/types'
 
 /**
  * Backend REST sendiri (lihat server/pm-server.mjs). Aktif bila VITE_PM_API_URL diisi saat build/dev.
@@ -13,6 +14,9 @@ import type { ResearchRequest } from '../research/types'
  *   GET    /api/research                     → ResearchRequest[]   (STEP 8)
  *   PUT    /api/research/:id                 ← ResearchRequest
  *   DELETE /api/research/:id
+ *   GET    /api/production                   → ProductionJob[]     (STEP 11)
+ *   PUT    /api/production/:id               ← ProductionJob
+ *   DELETE /api/production/:id
  * Pembaruan dibaca ulang berkala (polling 10 dtk) + segera setelah setiap penulisan.
  */
 export function createHttpRepository(base: string): ProjectRepository {
@@ -57,6 +61,15 @@ export function createHttpRepository(base: string): ProjectRepository {
     async saveResearch(r) {
       await req('PUT', '/research/' + encodeURIComponent(r.id), r)
       emit()
+    },
+    subscribeProduction(next, error) {
+      return poll(() => req('GET', '/production').then((d) => next(d as ProductionJob[]), () => error('Backend tidak dapat dihubungi.')))
+    },
+    async saveProduction(j) {
+      await req('PUT', '/production/' + encodeURIComponent(j.id), j)
+    },
+    async deleteProduction(id) {
+      await req('DELETE', '/production/' + encodeURIComponent(id))
     },
     async deleteResearch(id) {
       await req('DELETE', '/research/' + encodeURIComponent(id))

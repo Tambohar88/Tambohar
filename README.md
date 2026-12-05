@@ -110,6 +110,28 @@ ui/VisualStudio.tsx
 - Tidak ada gambar/video yang dibuat aplikasi: generator gambar & video ditandai **Belum terhubung**; prompt disalin ke Google Flow atau platform lain.
 - Semua storyboard & prompt disimpan per versi di hasil proyek (`projects/<id>/results/visual`).
 
+## STEP 11 – AI Audio & Video Production Studio (`src/pm/production/`)
+
+```
+production/
+├── types.ts     pengaturan suara, adegan video, rencana edit, pekerjaan produksi, hasil (file aset)
+├── catalog.ts   suara pria/wanita, kecepatan 0,7–1,5, nada, intonasi, musik, transisi, format 9:16/16:9, 1080p/720p
+├── build.ts     VO dari naskah (narasi tidak diubah), adegan dari storyboard/naskah, linimasa, pengaman hasil
+└── media.ts     unggah klip (aset artifact), unduh (MP4, MP3 dari ZIP, ZIP), pratinjau suara perangkat & musik
+ui/AudioStudio.tsx · ui/VideoStudio.tsx · ui/PlanPreview.tsx · ui/Production.tsx (tab Produksi) · ui/ProdShared.tsx
+tools/production/render.py   worker: TTS eSpeak NG + MBROLA id1, musik orisinal, ffmpeg (xfade, subtitle libass, H.264/AAC)
+tools/production/result.py   manifest + id aset → objek result
+docs/PRODUCTION_PROTOCOL.md  prosedur Claude di chat
+```
+
+- **Render nyata, bukan di halaman**: aplikasi menaruh pekerjaan di `production/<id>`; Claude di chat merender di container cloud,
+  mengunggah file ke penyimpanan artifact, lalu menulis hasil. Aplikasi hanya menampilkan aset yang benar-benar ada (id 32 heks).
+- **Audio**: TTS bahasa Indonesia, suara pria/wanita, kecepatan, nada, intonasi; pratinjau suara perangkat/Claude (ditandai bukan file akhir);
+  unduh MP3 (diekstrak dari paket) dan ZIP (MP3 + WAV + SRT).
+- **Video**: urutan adegan, durasi, transisi, subtitle, klip/gambar unggahan per adegan (kartu teks bila kosong), musik latar orisinal
+  dengan ducking, pratinjau di browser; ekspor MP4 1080p 9:16 dan/atau 16:9.
+- **Penyimpanan**: file di penyimpanan artifact (`/_blob/<id>`), daftar di database cloud → tab **Produksi** bisa dibuka dari iPhone.
+
 ## Aturan untuk tahap berikutnya
 - Semua ukuran bangunan, zona, jalur jalan, dinding & pintu ada di `src/config/layout.ts`. Baca dari sana, jangan tulis angka manual.
 - Furnitur/robot/karakter ditambahkan sebagai komponen baru di `src/components/` lalu dipasang di `src/components/scene/Scene.tsx`.

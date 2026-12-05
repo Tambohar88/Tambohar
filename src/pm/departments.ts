@@ -95,7 +95,7 @@ Sertakan juga palet warna, gaya visual, dan ide thumbnail/cover. Format/rasio: $
     color: '#ff3cf0',
     icon: 'soundOn',
     mission: 'Arahan voice over, musik, dan efek suara.',
-    deliverable: 'Skrip VO + arahan audio',
+    deliverable: 'Voice over MP3/WAV + arahan audio',
     media: ['tts'],
     instructions: () => `Buat PAKET ARAHAN AUDIO:
 1. Skrip voice over siap rekam dari naskah yang disetujui (kata-kata narasi JANGAN diubah agar fakta tetap sama), dengan timestamp dari naskah, tanda jeda [jeda], penekanan *kata*, dan tempo sesuai estimasi durasi VO di naskah.
@@ -111,7 +111,7 @@ Sertakan juga palet warna, gaya visual, dan ide thumbnail/cover. Format/rasio: $
     color: '#e9edf7',
     icon: 'overview',
     mission: 'Rencana edit, ritme, subtitle, dan spesifikasi ekspor.',
-    deliverable: 'Edit decision list',
+    deliverable: 'Video MP4 + rencana edit',
     media: ['video-render'],
     instructions: (p) => `Buat RENCANA EDIT (edit decision list):
 1. Tabel urutan klip mengikuti timestamp & transisi naskah: waktu, sumber (footage/gambar/VO), aksi edit, transisi, teks/subtitle.

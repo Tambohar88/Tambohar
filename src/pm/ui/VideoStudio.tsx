@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Icon } from '../../components/ui/icons'
+import { checkPlan, planOf, rebuildPlan, scenesFromSources, timeline } from '../production/build'
+import { dims, ENGINE, FORMATS, fmtBytes, MUSIC, RESOLUTIONS, TRANSITIONS } from '../production/catalog'
+import { blobUrl, playMusicPreview, uploadSceneMedia } from '../production/media'
+import type { TransitionId, VideoPlan, VideoScene, VideoSettings } from '../production/types'
+import { mmss } from '../script/estimate'
+import { createProduction, notify, saveVideoPlan, usePM } from '../pmStore'
+import type { DeptId, Project, ResultDoc, Task } from '../types'
+import { useAudioSettings, VoiceControls } from './AudioStudio'
+import { PlanPreview } from './PlanPreview'
+import { JobPanel, RenderHow } from './ProdShared'
+
+const d1 = (x: number) => x.toFixed(1).replace('.', ',')
+
+function SceneRow({ s, n, first, last, info, onChange, onMove, locked }: {
+  s: VideoScene
+  n: number
+  first: boolean
+  last: boolean
+  info?: { dur: number; vo: number; extended: boolean }
+  onChange: (s: VideoScene) => void
+  onMove: (dir: -1 | 1) => void
+  locked: boolean
+}) {
+  const [up, setUp] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  const pick = async (f: File | undefined) => {
+    if (!f) return
+    setUp(true)
+    try {
+      const m = await uploadSceneMedia(f)
+      onChange({ ...s, media: m })
+      notify('Media adegan diunggah')
+    } catch (e) {
+      notify((e as Error).message, 'err')
+    } finally {
+      setUp(false)
+      if (file.current) file.current.value = ''
+    }
+  }
+  return (
+    <div className={'vd-scene' + (s.include ? '' : ' off')} data-vscene={s.key}>
+      <div className="vd-scene-head">
+        <span className="vd-n">{n}</span>
+        <b>{s.label}</b>
+        <label className="vd-inc">
+          <input type="checkbox" checked={s.include} disabled={locked} onChange={(e) => onChange({ ...s, include: e.target.checked })} data-include /> Sertakan
+        </label>
+        <button className="pm-btn sm ghost" disabled={first || locked} onClick={() => onMove(-1)} aria-label="Naikkan" data-move-up>
+          <Icon name="up" size={14} />
+        </button>
+        <button className="pm-btn sm ghost" disabled={last || locked} onClick={() => onMove(1)} aria-label="Turunkan" data-move-down>
+          <Icon name="down" size={14} />
+        </button>
+      </div>
+      {s.include && (
+        <div className="vd-scene-body">
+          <div className="vd-media">
+            {s.media ? (
+              <>
+                {s.media.type === 'video' ? <video src={blobUrl(s.media.assetId)} muted playsInline preload="metadata" /> : <img src={blobUrl(s.media.assetId)} alt="" />}
+                <small>{s.media.name} · {fmtBytes(s.media.sizeBytes)}</small>
+                {!locked && (
+                  <button className="pm-btn sm ghost" onClick={() => onChange({ ...s, media: null })} data-remove-media>Lepas</button>
+                )}
+              </>
+            ) : (
+              <div className="vd-card" title="Tanpa klip: dirender sebagai kartu teks">
+                <small>Kartu teks</small>
+                <b>{s.onScreen || s.narration.slice(0, 60)}</b>
+              </div>
+            )}
+            {!locked && (
+              <>
+                <input ref={file} type="file" accept="video/mp4,video/webm,image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} data-media-input />
+                <button className="pm-btn sm" disabled={up} onClick={() => file.current?.click()} data-upload-media>
+                  <Icon name="upload" size={13} /> {up ? 'Mengunggah…' : s.media ? 'Ganti' : 'Klip/gambar'}
+                </button>
+              </>
+            )}
+          </div>
+          <div className="vd-fields">
+            <div className="vd-grid">
+              <label className="pm-field">
+                <span>Durasi (dtk)</span>
+                <input type="number" min={1} max={120} step={0.5} value={s.duration} disabled={locked} onChange={(e) => onChange({ ...s, duration: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} data-duration />
+              </label>
+              <label className="pm-field">
+                <span>Transisi masuk</span>
+                <select value={s.transition} disabled={first || locked} onChange={(e) => onChange({ ...s, transition: e.target.value as TransitionId })} data-transition>
+                  {TRANSITIONS.map((t) => (
+                    <option key={t.id} value={t.id}>{t.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="vd-narr"><b>Narasi:</b> {s.narration || <i>—</i>}</p>
+            <label className="pm-field">
+              <span>Subtitle (kosong = sama dengan narasi)</span>
+              <textarea rows={2} value={s.subtitle} disabled={locked} placeholder={s.narration} onChange={(e) => onChange({ ...s, subtitle: e.target.value.slice(0, 600) })} data-subtitle />
+            </label>
+            {info && (
+              <small className={info.extended ? 'vd-warn' : 'pm-muted'} data-scene-info>
+                VO ± {d1(info.vo)} dtk · tampil {d1(info.dur)} dtk{info.extended ? ' – diperpanjang otomatis agar voice over tidak terpotong' : ''}
+              </small>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** STEP 11 – Studio Video: susun adegan, gabungkan klip + VO + subtitle + musik → MP4 nyata (dirender di cloud) */
+export function VideoStudio({ project, results, onOpenDept }: { project: Project; task: Task; doc: ResultDoc | undefined; results: Partial<Record<DeptId, ResultDoc>>; onOpenDept?: (d: DeptId) => void }) {
+  const [a, setA] = useAudioSettings(project)
+  const initial = useMemo(() => planOf(project, results), [project.videoPlan, results]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [plan, setPlan] = useState<VideoPlan | null>(initial)
+  const dirty = useRef(false)
+  const timer = useRef(0)
+  const savedKey = JSON.stringify(project.videoPlan ?? null)
+  // terima perubahan dari perangkat lain bila tidak sedang mengedit
+  useEffect(() => {
+    if (!dirty.current) setPlan(initial)
+  }, [savedKey, initial]) // eslint-disable-line react-hooks/exhaustive-deps
+  const all = usePM((s) => s.production)
+  const jobs = useMemo(() => all.filter((j) => j.projectId === project.id && j.kind === 'video'), [all, project.id])
+  const pending = jobs.find((j) => j.status === 'queued' || j.status === 'running')
+  const [busy, setBusy] = useState(false)
+  const [musicStop, setMusicStop] = useState<(() => void) | null>(null)
+  useEffect(() => () => musicStop?.(), [musicStop])
+  const locked = !!project.completedAt
+  const src = useMemo(() => scenesFromSources(project, results), [project, results])
+
+  const update = (p: VideoPlan) => {
+    setPlan(p)
+    dirty.current = true
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      saveVideoPlan(project.id, p).finally(() => (dirty.current = false))
+    }, 700)
+  }
+  const flush = async (p: VideoPlan) => {
+    window.clearTimeout(timer.current)
+    await saveVideoPlan(project.id, p)
+    dirty.current = false
+  }
+
+  if (!plan)
+    return (
+      <section className="pd-studio" data-video-studio>
+        <header className="pd-head">
+          <b><Icon name="film" size={16} /> Studio Video · penggabungan & ekspor MP4</b>
+        </header>
+        <div className="pm-empty sm" data-no-script>
+          Belum ada naskah/storyboard. Adegan video disusun dari naskah (dan storyboard Produksi Visual bila ada).
+          {onOpenDept && <button className="pm-btn sm" onClick={() => onOpenDept('naskah')}>Buka Naskah</button>}
+        </div>
+      </section>
+    )
+
+  const tl = timeline(plan, a)
+  const info = new Map(tl.items.map((it) => [it.scene.key, it]))
+  const set = (patch: Partial<VideoSettings>) => update({ ...plan, settings: { ...plan.settings, ...patch } })
+  const setScene = (i: number, s: VideoScene) => update({ ...plan, scenes: plan.scenes.map((x, k) => (k === i ? s : x)) })
+  const move = (i: number, dir: -1 | 1) => {
+    const sc = [...plan.scenes]
+    const j = i + dir
+    if (j < 0 || j >= sc.length) return
+    ;[sc[i], sc[j]] = [sc[j], sc[i]]
+    update({ ...plan, scenes: sc })
+  }
+  const outdated = (src.storyboardV ?? src.scriptV) !== (plan.storyboardV ?? plan.scriptV) && src.scenes.length > 0
+  const err = checkPlan(plan)
+  const withMedia = plan.scenes.filter((s) => s.include && s.media).length
+
+  const render = async () => {
+    if (err) return notify(err, 'err')
+    setBusy(true)
+    try {
+      await flush(plan)
+      await createProduction('video', project.id, { title: project.name, audio: a, plan, scriptV: plan.scriptV ?? null })
+    } catch (e) {
+      notify((e as Error).message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="pd-studio" data-video-studio>
+      <header className="pd-head">
+        <b><Icon name="film" size={16} /> Studio Video · penggabungan & ekspor MP4</b>
+        <small>{ENGINE.video} · {ENGINE.where}</small>
+      </header>
+      <div className="pm-muted" data-plan-source>
+        Adegan dari {plan.storyboardV ? `storyboard v${plan.storyboardV}` : `naskah v${plan.scriptV ?? '?'}`} · {plan.scenes.filter((s) => s.include).length}/{plan.scenes.length} adegan · {withMedia} dengan klip/gambar · durasi ± {mmss(tl.total)}
+      </div>
+      {outdated && !locked && (
+        <div className="pm-error warn" data-plan-outdated>
+          Naskah/storyboard sudah berubah sejak rencana ini disusun.
+          <button className="pm-btn sm" onClick={() => { const p = rebuildPlan(project, results, plan); if (p) { update(p); notify('Adegan disusun ulang (klip & subtitle dipertahankan)') } }} data-rebuild-plan>
+            Susun ulang adegan
+          </button>
+        </div>
+      )}
+
+      <div className="vd-settings">
+        <div className="pm-field">
+          <span>Format ekspor (MP4)</span>
+          <div className="pm-choices">
+            {FORMATS.map((f) => {
+              const on = plan.settings.formats.includes(f.id)
+              const d = dims(f.id, plan.settings.resolution)
+              return (
+                <button key={f.id} className={'pm-choice sm' + (on ? ' on' : '')} disabled={locked} onClick={() => set({ formats: on ? plan.settings.formats.filter((x) => x !== f.id) : [...plan.settings.formats, f.id] })} data-format={f.id}>
+                  {f.label} · {d.w}×{d.h} <small>{f.use}</small>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="pm-field">
+          <span>Resolusi</span>
+          <div className="pm-choices">
+            {RESOLUTIONS.map((r) => (
+              <button key={r.id} className={'pm-choice sm' + (plan.settings.resolution === r.id ? ' on' : '')} disabled={locked} onClick={() => set({ resolution: r.id })} data-res={r.id}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="vd-toggles">
+          <label><input type="checkbox" checked={plan.settings.voice} disabled={locked} onChange={(e) => set({ voice: e.target.checked })} data-opt-voice /> Voice over (TTS)</label>
+          <label><input type="checkbox" checked={plan.settings.subtitles} disabled={locked} onChange={(e) => set({ subtitles: e.target.checked })} data-opt-subs /> Subtitle (dibakar ke video + SRT)</label>
+        </div>
+        <div className="pm-field">
+          <span>Musik latar (orisinal, bebas royalti)</span>
+          <div className="pm-choices">
+            {MUSIC.map((m) => (
+              <button key={m.id} className={'pm-choice sm' + (plan.settings.music === m.id ? ' on' : '')} disabled={locked} onClick={() => (musicStop?.(), setMusicStop(null), set({ music: m.id }))} title={m.desc} data-music={m.id}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {plan.settings.music !== 'none' && (
+            <div className="vd-music">
+              <label>
+                Volume {plan.settings.musicVolume}%
+                <input type="range" min={5} max={60} step={5} value={plan.settings.musicVolume} disabled={locked} onChange={(e) => set({ musicVolume: Number(e.target.value) })} data-music-vol />
+              </label>
+              <button className="pm-btn sm" onClick={() => (musicStop ? (musicStop(), setMusicStop(null)) : setMusicStop(() => playMusicPreview(plan.settings.music, plan.settings.musicVolume)))} data-music-preview>
+                <Icon name={musicStop ? 'stop' : 'play'} size={13} /> {musicStop ? 'Hentikan' : 'Dengar contoh'}
+              </button>
+            </div>
+          )}
+          <small className="pm-muted">{ENGINE.music}. Volume otomatis turun saat narasi berbicara.</small>
+        </div>
+        {plan.settings.voice && <VoiceControls value={a} onChange={setA} disabled={locked} />}
+      </div>
+
+      <div className="vd-timeline" aria-label="Linimasa" data-timeline>
+        {tl.items.map((it) => (
+          <span key={it.scene.key} style={{ flexGrow: it.dur }} className={it.scene.media ? 'm' : ''} title={`${it.n}. ${it.scene.label} · ${d1(it.dur)} dtk`}>
+            {it.n}
+          </span>
+        ))}
+      </div>
+
+      <div className="vd-scenes">
+        {plan.scenes.map((s, i) => (
+          <SceneRow key={s.key} s={s} n={i + 1} first={i === 0} last={i === plan.scenes.length - 1} info={info.get(s.key)} locked={locked} onChange={(x) => setScene(i, x)} onMove={(d) => move(i, d)} />
+        ))}
+      </div>
+
+      <PlanPreview plan={plan} audio={a} />
+
+      {!locked && (
+        <div className="pm-actions">
+          {err && <span className="vd-warn" data-plan-error>{err}</span>}
+          <button className="pm-btn primary" disabled={busy || !!pending || !!err} onClick={render} data-render-video>
+            <Icon name="film" size={14} /> {pending ? 'Render menunggu Claude…' : `Render MP4 (${plan.settings.formats.join(' + ') || '—'}, ${plan.settings.resolution})`}
+          </button>
+        </div>
+      )}
+      {!jobs.length && <RenderHow />}
+      {jobs.slice(0, 3).map((j) => (
+        <JobPanel key={j.id} job={j} />
+      ))}
+    </section>
+  )
+}

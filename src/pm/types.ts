@@ -24,7 +24,7 @@ export interface Task {
 }
 
 export type HistoryType =
-  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored' | 'research'
+  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored' | 'research' | 'production'
 
 export interface HistoryEntry {
   at: number
@@ -35,6 +35,7 @@ export interface HistoryEntry {
 
 import type { ScriptDoc, ScriptSettings } from './script/types'
 import type { SceneSlot, Storyboard, VisualSettings } from './visual/types'
+import type { AudioSettings, VideoPlan } from './production/types'
 
 export interface Project {
   schema: 1
@@ -56,9 +57,13 @@ export interface Project {
   script?: ScriptSettings
   /** STEP 10: pengaturan Departemen Produksi Visual (gaya, rasio, panjang klip) */
   visual?: VisualSettings
+  /** STEP 11: pengaturan suara (TTS) proyek */
+  audioSettings?: AudioSettings
+  /** STEP 11: rencana edit video (urutan adegan, durasi, transisi, subtitle, musik, format) */
+  videoPlan?: VideoPlan
 }
 
-export type ResultSource = 'claude' | 'manual' | 'research'
+export type ResultSource = 'claude' | 'manual' | 'research' | 'production'
 
 export interface ResultVersion {
   v: number
@@ -86,6 +91,8 @@ export interface ResultVersion {
   /** versi naskah yang dipakai */
   scriptV?: number
   storyboardError?: string
+  /** STEP 11: pekerjaan produksi (file audio/video nyata) asal versi ini */
+  productionId?: string
 }
 
 export interface ResultDoc {

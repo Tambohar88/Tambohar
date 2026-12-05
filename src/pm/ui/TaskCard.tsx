@@ -11,6 +11,16 @@ import { isScriptProject } from '../script/catalog'
 import { ScriptStudio } from './ScriptStudio'
 import { VisualStudio } from './VisualStudio'
 import { isVisualProject } from '../visual/catalog'
+import { AudioStudio } from './AudioStudio'
+import { VideoStudio } from './VideoStudio'
+import { JobPanel } from './ProdShared'
+
+/** file hasil render yang ditautkan ke versi (STEP 11) */
+function LinkedJob({ id }: { id: string }) {
+  const j = usePM((s) => s.production.find((x) => x.id === id))
+  if (!j) return <div className="pm-empty sm">Pekerjaan render tidak ditemukan (mungkin sudah dihapus dari Pustaka Produksi).</div>
+  return <JobPanel job={j} />
+}
 
 const fmt = (ts: number) => new Date(ts).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -88,6 +98,11 @@ export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDe
             <VisualStudio project={project} task={task} doc={doc} results={results ?? {}} ai={ai} onOpenDept={onOpenDept} />
           ) : (
           <>
+          {task.dept === 'audio' && isScriptProject(project) && <AudioStudio project={project} task={task} doc={doc} results={results ?? {}} onOpenDept={onOpenDept} />}
+          {task.dept === 'editing' && isVisualProject(project) && <VideoStudio project={project} task={task} doc={doc} results={results ?? {}} onOpenDept={onOpenDept} />}
+          {(task.dept === 'audio' || task.dept === 'editing') && (isScriptProject(project) || isVisualProject(project)) && (
+            <div className="pd-sep">Versi hasil tugas {d.name} {versions.length ? '' : '· arahan teks dari Claude atau hasil render'}</div>
+          )}
 
           {job ? (
             <div className="pm-result live">
@@ -122,6 +137,7 @@ export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDe
               </div>
               {shown.note && <div className="pm-note">Catatan revisi: {shown.note}</div>}
               <pre className="pm-text">{shown.text}</pre>
+              {shown.productionId && <LinkedJob id={shown.productionId} />}
             </div>
           ) : (
             <div className="pm-empty sm">{resultsLoaded ? 'Belum ada hasil. Jalankan AI atau tulis hasil secara manual.' : 'Memuat hasil…'}</div>
@@ -228,7 +244,7 @@ export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDe
             </div>
           )}
 
-          {d.media.length > 0 && !(task.dept === 'visual' && isVisualProject(project)) && (
+          {d.media.length > 0 && !(task.dept === 'visual' && isVisualProject(project)) && !(task.dept === 'audio' && isScriptProject(project)) && !(task.dept === 'editing' && isVisualProject(project)) && (
             <div className="pm-media">
               {d.media.map((m) => {
                 const meta = MEDIA_INTEGRATIONS.find((x) => x.id === m)!

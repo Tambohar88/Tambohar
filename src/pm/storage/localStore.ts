@@ -1,6 +1,7 @@
 import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
 import type { ResearchRequest } from '../research/types'
+import type { ProductionJob } from '../production/types'
 
 /**
  * Cadangan untuk mode pengembangan lokal (`npm run dev` tanpa backend): localStorage browser.
@@ -10,6 +11,7 @@ export function createLocalRepository(prefix = 'neo-pm'): ProjectRepository {
   const PK = prefix + ':projects'
   const RK = (id: string) => `${prefix}:results:${id}`
   const QK = prefix + ':research'
+  const XK = prefix + ':production'
   const read = <T,>(k: string, d: T): T => {
     try {
       const s = localStorage.getItem(k)
@@ -74,6 +76,24 @@ export function createLocalRepository(prefix = 'neo-pm'): ProjectRepository {
       const all = read<Record<string, ResearchRequest>>(QK, {})
       delete all[id]
       write(QK, all)
+      emit()
+    },
+    subscribeProduction(next) {
+      const f = () => next(Object.values(read<Record<string, ProductionJob>>(XK, {})))
+      subs.add(f)
+      queueMicrotask(f)
+      return () => void subs.delete(f)
+    },
+    async saveProduction(j) {
+      const all = read<Record<string, ProductionJob>>(XK, {})
+      all[j.id] = j
+      write(XK, all)
+      emit()
+    },
+    async deleteProduction(id) {
+      const all = read<Record<string, ProductionJob>>(XK, {})
+      delete all[id]
+      write(XK, all)
       emit()
     },
     async saveResult(projectId, doc) {

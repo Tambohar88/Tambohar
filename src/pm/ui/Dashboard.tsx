@@ -6,6 +6,7 @@ import type { Project, ProjectStatus } from '../types'
 import { Progress, StatusBadge } from './common'
 import { Integrations } from './Integrations'
 import { Research } from './Research'
+import { Production } from './Production'
 
 function ProjectCard({ p }: { p: Project }) {
   const prog = progressOf(p)
@@ -44,6 +45,7 @@ export function Dashboard() {
   const repoState = usePM((s) => s.repoState)
   const repoError = usePM((s) => s.repoError)
   const waiting = usePM((s) => s.research.filter((r) => r.status === 'queued' || r.status === 'running').length)
+  const prodWaiting = usePM((s) => s.production.filter((j) => j.status === 'queued' || j.status === 'running').length)
   const counts = Object.fromEntries(STATUS_ORDER.map((k) => [k, projects.filter((p) => p.status === k).length])) as Record<ProjectStatus, number>
   const q = query.trim().toLowerCase()
   const list = projects.filter((p) => (filter === 'all' || p.status === filter) && (!q || p.name.toLowerCase().includes(q) || p.brief.toLowerCase().includes(q)))
@@ -57,6 +59,9 @@ export function Dashboard() {
         <button role="tab" aria-selected={tab === 'research'} className={tab === 'research' ? 'on' : ''} onClick={() => pm.set({ tab: 'research', researchView: { mode: 'list' } })} data-tab="research">
           <Icon name="search" size={16} /> Riset{waiting ? <span className="side-count">{waiting}</span> : null}
         </button>
+        <button role="tab" aria-selected={tab === 'production'} className={tab === 'production' ? 'on' : ''} onClick={() => pm.set({ tab: 'production', prodView: {} })} data-tab="production">
+          <Icon name="film" size={16} /> Produksi{prodWaiting ? <span className="side-count">{prodWaiting}</span> : null}
+        </button>
         <button role="tab" aria-selected={tab === 'integrations'} className={tab === 'integrations' ? 'on' : ''} onClick={() => pm.set({ tab: 'integrations' })}>
           <Icon name="link" size={16} /> Departemen & API
         </button>
@@ -66,6 +71,8 @@ export function Dashboard() {
         <Integrations />
       ) : tab === 'research' ? (
         <Research />
+      ) : tab === 'production' ? (
+        <Production />
       ) : (
         <>
           <div className="pm-stats">

@@ -24,9 +24,9 @@ const MAX_BODY = 1_000_000
 const ID = /^[A-Za-z0-9_\-.~:@+]{1,120}$/
 const DEPTS = new Set(['riset', 'naskah', 'visual', 'audio', 'editing', 'publikasi'])
 
-let db = { projects: {}, results: {}, research: {} }
+let db = { projects: {}, results: {}, research: {}, production: {} }
 try {
-  db = { research: {}, ...JSON.parse(await readFile(DATA, 'utf8')) }
+  db = { research: {}, production: {}, ...JSON.parse(await readFile(DATA, 'utf8')) }
 } catch {
   /* database baru */
 }
@@ -101,6 +101,31 @@ createServer(async (req, res) => {
       }
       if (rid && req.method === 'DELETE') {
         delete db.research[rid]
+        await persist()
+        return send(res, 204)
+      }
+      return send(res, 405, { error: 'method_not_allowed' })
+    } catch (e) {
+      return send(res, e.message === 'too_large' ? 413 : 400, { error: e.message })
+    }
+  }
+  // STEP 11: pekerjaan produksi audio/video
+  const xm = url.pathname.match(/^\/api\/production(?:\/([^/]+))?\/?$/)
+  if (xm) {
+    if (req.method === 'OPTIONS') return send(res, 204)
+    const xid = xm[1] && decodeURIComponent(xm[1])
+    if (xid && !ID.test(xid)) return send(res, 400, { error: 'bad_id' })
+    try {
+      if (!xid && req.method === 'GET') return send(res, 200, Object.values(db.production))
+      if (xid && req.method === 'PUT') {
+        const j = await readBody(req)
+        if (!j || j.schema !== 1 || j.id !== xid || (j.kind !== 'audio' && j.kind !== 'video')) return send(res, 400, { error: 'bad_production' })
+        db.production[xid] = j
+        await persist()
+        return send(res, 200, { ok: true })
+      }
+      if (xid && req.method === 'DELETE') {
+        delete db.production[xid]
         await persist()
         return send(res, 204)
       }
