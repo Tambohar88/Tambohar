@@ -1,3 +1,6 @@
+import { ROBOTS, robotSelectId } from '../../config/robots'
+import { cameraCommands, studio } from '../../state/store'
+import { ROBOT_LIVE, useRobotWork } from '../../components/robots/common'
 import { useEffect } from 'react'
 import { Icon } from '../../components/ui/icons'
 import { closePM, connectPM, pm, usePM } from '../pmStore'
@@ -59,6 +62,7 @@ export function ProjectManager() {
           <Icon name="close" size={18} />
         </button>
       </header>
+      <OfficeBar />
       <div className="pm-body">
         {view === 'dashboard' && <Dashboard />}
         {view === 'create' && <ProjectForm />}
@@ -70,6 +74,34 @@ export function ProjectManager() {
           {notice.text}
         </div>
       )}
+    </div>
+  )
+}
+
+/** robot yang sedang mengerjakan tugas → bisa dilihat langsung di kantor 3D */
+function OfficeBar() {
+  const work = useRobotWork()
+  const list = ROBOTS.filter((r) => work[r.id]?.state === 'working')
+  if (!list.length) return null
+  const see = () => {
+    const sid = robotSelectId(list[0].id)
+    closePM()
+    studio.set({ selected: sid })
+    window.setTimeout(() => {
+      const p = ROBOT_LIVE[sid]?.pos
+      cameraCommands.focusPoint(p ? p.x : 6, p ? p.z : -3.5, 3.2)
+    }, 60)
+  }
+  return (
+    <div className="pm-office" data-office-bar>
+      <i className="work-dot" style={{ ['--rc' as string]: list[0].color }} />
+      <span>
+        {list.map((r) => (
+          <b key={r.id} style={{ color: r.color }}>{r.name} · {work[r.id]!.text}</b>
+        ))}
+        <small>Robot sedang bekerja di kantor – Anda boleh menutup panel ini, pekerjaan tetap berjalan.</small>
+      </span>
+      <button className="pm-btn sm" onClick={see} data-see-office>Lihat di kantor</button>
     </div>
   )
 }

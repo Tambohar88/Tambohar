@@ -1,4 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react'
+import { usePM } from '../../pm/pmStore'
+import { robotWorkKey, type RobotWork, type RobotWorkMap } from '../../pm/robotWork'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -76,7 +78,7 @@ export function BlobShadow({ size, opacity = 1, glowColor }: { size: number; opa
 }
 
 /** Posisi dunia terkini tiap robot (dipakai kamera "Fokus" & kartu info). */
-export const ROBOT_LIVE: Record<string, { pos: THREE.Vector3; status: string }> = {}
+export const ROBOT_LIVE: Record<string, { pos: THREE.Vector3; status: string; work?: RobotWork | null }> = {}
 
 /**
  * Pembungkus interaksi robot: hover/klik (memicu reaksi + kartu info), label nama,
@@ -103,6 +105,76 @@ export function RobotShell({ def, children, labelY, padSize, hit }: { def: Robot
       {children}
       {hit && <mesh geometry={HIT_GEO} material={HIT_MAT} position={[0, hit[3], 0]} scale={[hit[0], hit[1], hit[2]]} />}
       <FloatingLabel text={`${def.name} · ${def.role}`} color={def.color} position={[0, labelY, 0]} visible={hovered || selected} px={20} />
+      <RobotWorkFx def={def} labelY={labelY} padSize={padSize} hideLabel={hovered || selected} />
+    </group>
+  )
+}
+
+/** status kerja semua robot dari Project Manager (berubah hanya saat pekerjaan mulai/selesai) */
+export function useRobotWork(): RobotWorkMap {
+  const key = usePM(robotWorkKey)
+  return useMemo(() => JSON.parse(key) as RobotWorkMap, [key])
+}
+
+const WAIT_COLOR = '#ffb03c'
+const FX_GEO = { cube: new THREE.BoxGeometry(1, 1, 1) }
+
+/**
+ * Robot bekerja: label tugas yang sedang dikerjakan, cincin lantai berdenyut, cincin data berputar
+ * dan kepingan data yang naik. "Menunggu" = warna oranye & denyut pelan.
+ */
+function RobotWorkFx({ def, labelY, padSize, hideLabel }: { def: RobotDef; labelY: number; padSize: number; hideLabel: boolean }) {
+  const work = useRobotWork()[def.id] ?? null
+  const id = robotSelectId(def.id)
+  const working = work?.state === 'working'
+  const color = working ? def.color : WAIT_COLOR
+  const mats = useMemo(() => ({ pulse: additive(color, 0.5), ring: additive(color, 0.55), bit: glow(color, 2.2) }), [color])
+  const pulse = useRef<THREE.Mesh>(null)
+  const ring = useRef<THREE.Group>(null)
+  const bits = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ROBOT_LIVE[id]) ROBOT_LIVE[id].work = work
+    if (!work) return
+    const t = clock.elapsedTime
+    const speed = working ? 1.4 : 0.6
+    const ph = (t * speed) % 1
+    if (pulse.current) {
+      pulse.current.scale.setScalar(1 + ph * 0.9)
+      ;(pulse.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - ph)
+    }
+    if (ring.current) ring.current.rotation.y = t * (working ? 2.2 : 0.6)
+    if (bits.current)
+      bits.current.children.forEach((c, i) => {
+        const k = (t * (working ? 0.7 : 0.25) + i / 6) % 1
+        c.position.y = labelY * (0.15 + k * 0.75)
+        c.scale.setScalar(0.035 * (1 - k * 0.6))
+        c.visible = working || i % 2 === 0
+      })
+  })
+  if (!work) return null
+  const r = padSize * 0.55
+  return (
+    <group name={id + '-work'}>
+      <mesh ref={pulse} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.pulse}>
+        <ringGeometry args={[r * 0.9, r, 48]} />
+      </mesh>
+      <group ref={ring} position={[0, labelY * 0.55, 0]}>
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <mesh key={i} material={mats.ring} position={[Math.cos((i / 8) * Math.PI * 2) * r, 0, Math.sin((i / 8) * Math.PI * 2) * r]} rotation={[0, -(i / 8) * Math.PI * 2, 0]} scale={[0.012, 0.012, r * 0.45]} geometry={FX_GEO.cube} />
+        ))}
+      </group>
+      <group ref={bits}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <mesh key={i} material={mats.bit} geometry={FX_GEO.cube} position={[Math.cos(i * 2.1) * r * 0.75, 0, Math.sin(i * 2.1) * r * 0.75]} />
+        ))}
+      </group>
+      <FloatingLabel
+        text={`${def.name} · ${work.text}${work.count > 1 ? ` (+${work.count - 1})` : ''}`}
+        color={color}
+        position={[0, labelY + 0.02, 0]}
+        visible={!hideLabel}
+        px={18}
+      />
     </group>
   )
 }

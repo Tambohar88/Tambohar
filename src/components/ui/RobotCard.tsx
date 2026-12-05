@@ -14,7 +14,10 @@ export function RobotCard({ id }: { id: string }) {
   const [status, setStatus] = useState('…')
   const [said, setSaid] = useState(false)
   useEffect(() => {
-    const tick = () => setStatus(ROBOT_LIVE[id]?.status ?? 'Idle')
+    const tick = () => {
+      const w = ROBOT_LIVE[id]?.work
+      setStatus(w ? w.text : ROBOT_LIVE[id]?.status ?? 'Idle')
+    }
     tick()
     const t = window.setInterval(tick, 400)
     return () => window.clearInterval(t)
@@ -49,7 +52,7 @@ export function RobotCard({ id }: { id: string }) {
         </dd>
       </dl>
       {depts.length > 0 && (
-        <button className="robot-depts" onClick={() => openPM()}>
+        <button className="robot-depts" onClick={() => openPM(ROBOT_LIVE[id]?.work?.projectId ?? undefined)}>
           <span>Departemen (AI Project Manager)</span>
           <b>{depts.map((d) => d.name).join(' · ')}</b>
         </button>

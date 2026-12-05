@@ -686,3 +686,10 @@
   .so-log li small { grid-column: 1; }
   .so-subtabs .pm-choice { flex: 1 1 auto; }
 }
+
+/* robot bekerja → lihat di kantor */
+.pm-office { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border-radius: 14px; background: rgba(31, 139, 255, 0.08); border: 1px solid rgba(56, 225, 255, 0.35); }
+.pm-office > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pm-office small { opacity: 0.65; font-size: 11.5px; }
+.pm-office .work-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); animation: work-pulse 1s ease-in-out infinite; }
+@media (max-width: 640px) { .pm-office { flex-wrap: wrap; } .pm-office .pm-btn { flex: 1 1 100%; } }
