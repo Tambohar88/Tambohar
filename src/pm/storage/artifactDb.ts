@@ -1,5 +1,6 @@
 import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
+import type { ResearchRequest } from '../research/types'
 
 /* Bentuk minimal API `db` runtime artifact Claude yang dipakai di sini. */
 interface Snap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
@@ -18,7 +19,7 @@ const errText = (code: string) =>
 /**
  * Backend cloud: database artifact Claude (tersimpan di server Claude, bertahan walau halaman ditutup).
  * Aturan akses dideklarasikan pada artifact: hanya pemilik (dan editor yang diundang) yang bisa membaca/menulis.
- * Struktur: projects/<id> · projects/<id>/results/<departemen>
+ * Struktur: projects/<id> · projects/<id>/results/<departemen> · research/<id> (STEP 8)
  */
 export function createArtifactRepository(db: ArtifactDB): ProjectRepository {
   // satu penulisan pada satu waktu per dokumen (aturan runtime db)
@@ -57,6 +58,18 @@ export function createArtifactRepository(db: ArtifactDB): ProjectRepository {
         (s) => next(s.docs.filter((d) => d.exists).map((d) => d.data() as unknown as ResultDoc)),
         (e) => error(errText(e.code)),
       )
+    },
+    subscribeResearch(next, error) {
+      return db.collection('research').onSnapshot(
+        (s) => next(s.docs.filter((d) => d.exists).map((d) => d.data() as unknown as ResearchRequest).filter((r) => r && r.schema === 1)),
+        (e) => error(errText(e.code)),
+      )
+    },
+    saveResearch(r) {
+      return serial('research/' + r.id, () => db.collection('research').doc(r.id).set(plain(r)))
+    },
+    deleteResearch(id) {
+      return serial('research/' + id, () => db.collection('research').doc(id).delete())
     },
     saveResult(projectId, doc) {
       return serial(`projects/${projectId}/results/${doc.dept}`, () => db.collection(`projects/${projectId}/results`).doc(doc.dept).set(plain(doc)))

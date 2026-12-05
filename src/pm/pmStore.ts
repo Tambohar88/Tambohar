@@ -6,6 +6,9 @@ import { textProvider } from './ai/registry'
 import { AIError } from './ai/types'
 import { connectRepository } from './storage'
 import { fitResultDoc, newId, type ProjectRepository, type RepoInfo } from './storage/types'
+import type { ResearchCategory, ResearchRequest } from './research/types'
+import { normalizeResult } from './research/validate'
+import { researchToText } from './research/toText'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
 
 /**
@@ -24,7 +27,10 @@ export interface RunningJob {
 export interface PMState {
   open: boolean
   view: PMView
-  tab: 'projects' | 'integrations'
+  tab: 'projects' | 'research' | 'integrations'
+  /** STEP 8: Departemen Riset */
+  research: ResearchRequest[]
+  researchView: { mode: 'list' | 'create' | 'detail'; id?: string; prefill?: Partial<ResearchInput> }
   activeId: string | null
   filter: ProjectStatus | 'all'
   query: string
@@ -46,6 +52,8 @@ let state: PMState = {
   open: false,
   view: 'dashboard',
   tab: 'projects',
+  research: [],
+  researchView: { mode: 'list' },
   activeId: null,
   filter: 'all',
   query: '',
@@ -111,6 +119,10 @@ export function connectPM(): Promise<void> {
         window.clearTimeout(slow)
         pm.set({ repoState: 'error', repoError: msg })
       },
+    )
+    r.subscribeResearch(
+      (items) => pm.set({ research: [...items].sort((a, b) => b.createdAt - a.createdAt) }),
+      (msg) => notify(msg, 'err'),
     )
     watchResults()
   })()
@@ -441,6 +453,125 @@ export async function restoreVersion(projectId: string, dept: DeptId, v: number)
   const src = doc?.versions.find((x) => x.v === v)
   if (!src) return
   await saveManual(projectId, dept, src.text, `Dipulihkan dari v${v}`)
+}
+
+// ---------------------------------------------------------------- STEP 8 · Departemen Riset
+export interface ResearchInput {
+  topic: string
+  category: ResearchCategory
+  questions: string
+  notes: string
+  projectId: string | null
+}
+
+export function openResearch(view: PMState['researchView']) {
+  pm.set({ open: true, view: 'dashboard', tab: 'research', researchView: view })
+  connectPM()
+}
+
+export async function createResearch(i: ResearchInput): Promise<string> {
+  const topic = i.topic.trim()
+  if (!topic) throw new Error('Topik riset wajib diisi.')
+  if (topic.length > 200) throw new Error('Topik maksimal 200 karakter.')
+  const now = Date.now()
+  const r: ResearchRequest = {
+    schema: 1,
+    id: newId('r'),
+    topic,
+    category: i.category,
+    questions: i.questions.split('\n').map((q) => q.trim()).filter(Boolean).slice(0, 12),
+    notes: i.notes.trim().slice(0, 2000),
+    projectId: i.projectId,
+    status: 'queued',
+    createdAt: now,
+    updatedAt: now,
+    forwardedTo: [],
+    result: null,
+  }
+  pm.set({ research: [r, ...state.research], researchView: { mode: 'detail', id: r.id } })
+  await write((repo) => repo.saveResearch(r))
+  if (r.projectId && findProject(r.projectId))
+    await mutate(r.projectId, () => {}, { type: 'research', dept: 'riset', text: `Permintaan riset web dibuat: "${topic}" – menunggu Claude` }).catch(() => {})
+  notify('Permintaan riset dibuat – minta Claude menjalankannya')
+  return r.id
+}
+
+const findResearch = (id: string) => state.research.find((r) => r.id === id) ?? null
+
+async function saveResearchPatch(id: string, patch: Partial<ResearchRequest>) {
+  const cur = findResearch(id)
+  if (!cur) throw new Error('Riset tidak ditemukan.')
+  const r = { ...cur, ...patch, updatedAt: Date.now() }
+  pm.set({ research: state.research.map((x) => (x.id === id ? r : x)) })
+  await write((repo) => repo.saveResearch(r))
+}
+
+/** minta riset ulang dengan catatan (hasil lama tetap tampil sampai diganti) */
+export async function requeueResearch(id: string, note: string) {
+  await saveResearchPatch(id, { status: 'queued', revisionNote: note.trim() || null, error: null, startedAt: null, worker: null })
+  notify('Riset ulang diminta – minta Claude menjalankannya')
+}
+
+export async function deleteResearch(id: string) {
+  pm.set({ research: state.research.filter((r) => r.id !== id), researchView: { mode: 'list' } })
+  await write((repo) => repo.deleteResearch(id))
+  notify('Riset dihapus')
+}
+
+/** baca hasil departemen sebuah proyek sekali (untuk proyek yang tidak sedang dibuka) */
+function loadResultsOnce(projectId: string): Promise<Partial<Record<DeptId, ResultDoc>>> {
+  if (state.resultsFor === projectId && state.resultsLoaded) return Promise.resolve(state.results)
+  return new Promise((resolve, reject) => {
+    if (!repo) return reject(new Error('Backend belum terhubung.'))
+    let done = false
+    let unsub: (() => void) | null = null
+    const t = window.setTimeout(() => !done && (done = true, unsub?.(), reject(new Error('Database belum merespons.'))), 10_000)
+    unsub = repo.subscribeResults(projectId, (docs) => {
+      if (done) return
+      done = true
+      window.clearTimeout(t)
+      queueMicrotask(() => unsub?.())
+      const map: Partial<Record<DeptId, ResultDoc>> = {}
+      for (const d of docs) if (d?.dept) map[d.dept] = d
+      resolve(map)
+    }, (msg) => !done && (done = true, window.clearTimeout(t), reject(new Error(msg))))
+  })
+}
+
+/** teruskan hasil riset ke tugas "Riset & Strategi" sebuah proyek → versi baru (Review) → diteruskan ke Naskah setelah disetujui */
+export async function forwardResearch(researchId: string, projectId: string) {
+  const r = findResearch(researchId)
+  const p = findProject(projectId)
+  if (!r || !p) throw new Error('Riset atau proyek tidak ditemukan.')
+  const res = normalizeResult(r.result, r.category)
+  if (r.status !== 'done' || !res) throw new Error('Riset belum selesai.')
+  if (!p.tasks.some((t) => t.dept === 'riset'))
+    await mutate(projectId, (x) => {
+      x.tasks = [newTask('riset', Date.now()), ...x.tasks]
+    })
+  const results = await loadResultsOnce(projectId)
+  const approvedV = findProject(projectId)!.tasks.find((t) => t.dept === 'riset')!.approvedV
+  const { next, count } = await addVersion(projectId, 'riset', results.riset, {
+    text: researchToText(r, res),
+    source: 'research',
+    createdAt: Date.now(),
+    model: 'Claude · riset web',
+    note: `Dari riset web: ${r.topic}`,
+    researchId: r.id,
+  }, approvedV)
+  await mutate(
+    projectId,
+    (x) => {
+      const t = task(x, 'riset')
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'research', dept: 'riset', text: `Hasil riset web "${r.topic}" diteruskan sebagai v${next} (${res.sources.length} sumber) – review lalu setujui agar diteruskan ke Naskah` },
+  )
+  await saveResearchPatch(researchId, { forwardedTo: [...new Set([...(r.forwardedTo ?? []), projectId])] })
+  notify(`Riset diteruskan ke "${p.name}" (v${next})`)
 }
 
 /** peringatan saat menutup halaman ketika AI masih bekerja */

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ROBOTS } from '../../config/robots'
 import { Icon } from '../../components/ui/icons'
 import { MEDIA_INTEGRATIONS, mediaStatus } from '../ai/integrations'
 import { deptById } from '../departments'
-import { approve, notify, reopenTask, restoreVersion, runDept, saveManual, stopDept, usePM } from '../pmStore'
+import { openResearch, approve, notify, reopenTask, restoreVersion, runDept, saveManual, stopDept, usePM } from '../pmStore'
 import type { Project, ResultDoc, Task } from '../types'
 import { aiUsable, ProviderPill, TaskBadge, useAIStatus } from './common'
+import { RESEARCH_STATUS } from '../research/catalog'
 
 const fmt = (ts: number) => new Date(ts).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -16,6 +17,12 @@ export function TaskCard({ project, task, doc, open, onToggle }: { project: Proj
   const ai = useAIStatus()
   const job = usePM((s) => s.running[project.id + ':' + task.dept])
   const resultsLoaded = usePM((s) => s.resultsLoaded)
+  // STEP 8: riset web yang terhubung ke proyek ini (khusus tugas Riset)
+  const allResearch = usePM((s) => s.research)
+  const linked = useMemo(
+    () => (task.dept === 'riset' ? allResearch.filter((r) => r.projectId === project.id || r.forwardedTo?.includes(project.id)) : []),
+    [allResearch, task.dept, project.id],
+  )
   const versions = doc?.versions ?? []
   const latest = versions[versions.length - 1]
   const [viewV, setViewV] = useState<number | null>(null)
@@ -95,7 +102,7 @@ export function TaskCard({ project, task, doc, open, onToggle }: { project: Proj
               )}
               <div className="pm-result-meta">
                 <span>
-                  v{shown.v} · {shown.source === 'claude' ? shown.model ?? 'Claude' : 'Ditulis manual'} · {fmt(shown.createdAt)}
+                  v{shown.v} · {shown.source === 'manual' ? 'Ditulis manual' : shown.model ?? 'Claude'} · {fmt(shown.createdAt)}
                   {shown.truncated ? ' · terpotong' : ''}
                 </span>
                 <button className="pm-btn sm ghost" onClick={copy} aria-label="Salin teks">
@@ -107,6 +114,23 @@ export function TaskCard({ project, task, doc, open, onToggle }: { project: Proj
             </div>
           ) : (
             <div className="pm-empty sm">{resultsLoaded ? 'Belum ada hasil. Jalankan AI atau tulis hasil secara manual.' : 'Memuat hasil…'}</div>
+          )}
+
+          {task.dept === 'riset' && !locked && (
+            <div className="pm-task-research" data-research-link>
+              <span>
+                <b>Riset web (Claude + sumber nyata)</b>
+                {linked.length
+                  ? ' · ' + linked.slice(0, 3).map((r) => `${r.topic} – ${RESEARCH_STATUS[r.status].label}`).join('; ')
+                  : ' · fakta, kronologi & tautan sumber terverifikasi'}
+              </span>
+              {linked.length > 0 && (
+                <button className="pm-btn sm" onClick={() => openResearch({ mode: 'detail', id: linked[0].id })}>Lihat riset</button>
+              )}
+              <button className="pm-btn sm primary" onClick={() => openResearch({ mode: 'create', prefill: { topic: project.name, projectId: project.id, notes: project.brief.slice(0, 500) } })}>
+                <Icon name="search" size={14} /> Minta riset web
+              </button>
+            </div>
           )}
 
           {mode === 'revise' && !job && (

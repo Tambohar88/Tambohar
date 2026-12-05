@@ -10,7 +10,8 @@ Kantor futuristik 3D (18 × 12 × 4 m) dengan React, TypeScript, Vite, Three.js,
 | 4 | 5 robot original (NEXO, PIXI, VOLT, LUMI, ORBIT) |
 | 5 | Lingkungan 3D interaktif |
 | 6 | Dashboard UI & responsive mobile, adaptive graphics |
-| 7 | **AI Project Manager** (proyek, departemen, AI, database) |
+| 7 | AI Project Manager (proyek, departemen, AI, database) |
+| 8 | **AI Research Department** (riset web nyata oleh Claude, sumber & verifikasi) |
 
 ## Menjalankan
 ```bash
@@ -53,6 +54,21 @@ pm/
 - **AI tidak disimulasikan.** Di luar claude.ai, Claude ditandai *Tidak tersedia* dan tombol AI nonaktif; hasil tetap bisa ditulis manual. Integrasi media ditandai *Belum terhubung*.
 - **Menyambungkan API media**: buat objek `MediaProvider` (panggil API lewat server perantara, API key jangan di halaman) lalu `registerMediaProvider()`.
 - **Menambah departemen**: tambah entri di `DEPARTMENTS` (`departments.ts`) dan id-nya di `DeptId` (`types.ts`).
+
+## STEP 8 – AI Research Department (`src/pm/research/`)
+
+```
+research/
+├── types.ts      ResearchRequest & ResearchResult (fakta/dugaan/legenda/opini, sumber, kronologi, sudut cerita)
+├── catalog.ts    kategori: Sejarah Indonesia, Misteri & Legenda, Teknologi, Fakta Unik, Berita Terbaru
+├── validate.ts   pengaman: buang sumber tanpa https, tandai klaim belum terverifikasi, peringatan otomatis
+└── toText.ts     hasil riset → teks terstruktur untuk tugas Riset di Project Manager
+ui/Research.tsx   tab "Riset": daftar, formulir, laporan lengkap, teruskan ke proyek, riset ulang
+```
+
+- **Mesin riset = Claude di percakapan dengan pencarian web sungguhan.** Claude di dalam aplikasi tidak punya internet, jadi aplikasi tidak pernah mengarang riset.
+- Alur: buat permintaan di tab **Riset** → kirim perintah ke Claude (*"jalankan riset NEO"*) → Claude menulis hasil ke `research/<id>` mengikuti [`docs/RESEARCH_PROTOCOL.md`](docs/RESEARCH_PROTOCOL.md) → **Teruskan ke proyek** → setujui di tugas Riset → dipakai departemen **Naskah (Scriptwriting)**.
+- Backend REST: `GET/PUT/DELETE /api/research[/:id]`.
 
 ## Aturan untuk tahap berikutnya
 - Semua ukuran bangunan, zona, jalur jalan, dinding & pintu ada di `src/config/layout.ts`. Baca dari sana, jangan tulis angka manual.

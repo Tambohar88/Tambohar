@@ -1,5 +1,6 @@
 import type { Project, ResultDoc } from '../types'
 import type { ProjectRepository } from './types'
+import type { ResearchRequest } from '../research/types'
 
 /**
  * Backend REST sendiri (lihat server/pm-server.mjs). Aktif bila VITE_PM_API_URL diisi saat build/dev.
@@ -9,6 +10,9 @@ import type { ProjectRepository } from './types'
  *   DELETE /api/projects/:id
  *   GET    /api/projects/:id/results         → ResultDoc[]
  *   PUT    /api/projects/:id/results/:dept   ← ResultDoc
+ *   GET    /api/research                     → ResearchRequest[]   (STEP 8)
+ *   PUT    /api/research/:id                 ← ResearchRequest
+ *   DELETE /api/research/:id
  * Pembaruan dibaca ulang berkala (polling 10 dtk) + segera setelah setiap penulisan.
  */
 export function createHttpRepository(base: string): ProjectRepository {
@@ -46,6 +50,17 @@ export function createHttpRepository(base: string): ProjectRepository {
     },
     subscribeResults(projectId, next, error) {
       return poll(() => req('GET', `/projects/${encodeURIComponent(projectId)}/results`).then((d) => next(d as ResultDoc[]), () => error('Backend tidak dapat dihubungi.')))
+    },
+    subscribeResearch(next, error) {
+      return poll(() => req('GET', '/research').then((d) => next(d as ResearchRequest[]), () => error('Backend tidak dapat dihubungi.')))
+    },
+    async saveResearch(r) {
+      await req('PUT', '/research/' + encodeURIComponent(r.id), r)
+      emit()
+    },
+    async deleteResearch(id) {
+      await req('DELETE', '/research/' + encodeURIComponent(id))
+      emit()
     },
     async saveResult(projectId, doc) {
       await req('PUT', `/projects/${encodeURIComponent(projectId)}/results/${doc.dept}`, doc)

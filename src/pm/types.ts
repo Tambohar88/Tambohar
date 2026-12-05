@@ -24,7 +24,7 @@ export interface Task {
 }
 
 export type HistoryType =
-  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored'
+  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored' | 'research'
 
 export interface HistoryEntry {
   at: number
@@ -51,7 +51,7 @@ export interface Project {
   history: HistoryEntry[]
 }
 
-export type ResultSource = 'claude' | 'manual'
+export type ResultSource = 'claude' | 'manual' | 'research'
 
 export interface ResultVersion {
   v: number
@@ -63,6 +63,8 @@ export interface ResultVersion {
   /** model/tier yang menjawab (untuk sumber 'claude') */
   model?: string
   truncated?: boolean
+  /** STEP 8: id permintaan riset asal (sumber 'research') */
+  researchId?: string
 }
 
 export interface ResultDoc {

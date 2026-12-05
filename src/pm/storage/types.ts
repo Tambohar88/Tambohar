@@ -1,4 +1,5 @@
 import type { Project, ResultDoc } from '../types'
+import type { ResearchRequest } from '../research/types'
 
 /**
  * Kontrak lapisan penyimpanan (backend). UI & logika hanya mengenal antarmuka ini,
@@ -19,6 +20,10 @@ export interface ProjectRepository extends RepoInfo {
   deleteProject(id: string): Promise<void>
   subscribeResults(projectId: string, next: (docs: ResultDoc[]) => void, error: (msg: string) => void): () => void
   saveResult(projectId: string, doc: ResultDoc): Promise<void>
+  /** STEP 8: permintaan & hasil riset (research/<id>) */
+  subscribeResearch(next: (items: ResearchRequest[]) => void, error: (msg: string) => void): () => void
+  saveResearch(r: ResearchRequest): Promise<void>
+  deleteResearch(id: string): Promise<void>
 }
 
 /** batas ukuran dokumen hasil (database artifact: 256 KiB per dokumen) */
@@ -37,4 +42,4 @@ export function fitResultDoc(doc: ResultDoc, keep: number | null): ResultDoc {
   return { ...doc, versions }
 }
 
-export const newId = () => 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+export const newId = (prefix = 'p') => prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)

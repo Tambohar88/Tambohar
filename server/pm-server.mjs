@@ -24,9 +24,9 @@ const MAX_BODY = 1_000_000
 const ID = /^[A-Za-z0-9_\-.~:@+]{1,120}$/
 const DEPTS = new Set(['riset', 'naskah', 'visual', 'audio', 'editing', 'publikasi'])
 
-let db = { projects: {}, results: {} }
+let db = { projects: {}, results: {}, research: {} }
 try {
-  db = JSON.parse(await readFile(DATA, 'utf8'))
+  db = { research: {}, ...JSON.parse(await readFile(DATA, 'utf8')) }
 } catch {
   /* database baru */
 }
@@ -84,6 +84,31 @@ async function serveStatic(req, res) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
+  // STEP 8: permintaan & hasil riset
+  const rm = url.pathname.match(/^\/api\/research(?:\/([^/]+))?\/?$/)
+  if (rm) {
+    if (req.method === 'OPTIONS') return send(res, 204)
+    const rid = rm[1] && decodeURIComponent(rm[1])
+    if (rid && !ID.test(rid)) return send(res, 400, { error: 'bad_id' })
+    try {
+      if (!rid && req.method === 'GET') return send(res, 200, Object.values(db.research))
+      if (rid && req.method === 'PUT') {
+        const r = await readBody(req)
+        if (!r || r.schema !== 1 || r.id !== rid || typeof r.topic !== 'string') return send(res, 400, { error: 'bad_research' })
+        db.research[rid] = r
+        await persist()
+        return send(res, 200, { ok: true })
+      }
+      if (rid && req.method === 'DELETE') {
+        delete db.research[rid]
+        await persist()
+        return send(res, 204)
+      }
+      return send(res, 405, { error: 'method_not_allowed' })
+    } catch (e) {
+      return send(res, e.message === 'too_large' ? 413 : 400, { error: e.message })
+    }
+  }
   const m = url.pathname.match(/^\/api\/projects(?:\/([^/]+)(?:\/results(?:\/([^/]+))?)?)?\/?$/)
   if (req.method === 'OPTIONS') return send(res, 204)
   if (!m) return req.method === 'GET' ? serveStatic(req, res) : send(res, 404, { error: 'not_found' })

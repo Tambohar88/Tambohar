@@ -10,6 +10,7 @@ export function Integrations() {
   const ai = useAIStatus()
   const repo = usePM((s) => s.repo)
   const warning = usePM((s) => s.warning)
+  const queued = usePM((s) => s.research.filter((r) => r.status === 'queued').length)
   return (
     <div className="pm-integrations">
       <section className="pm-box">
@@ -33,6 +34,18 @@ export function Integrations() {
             <small>{ai.detail}</small>
           </div>
           <ProviderPill status={ai} />
+        </div>
+      </section>
+
+      <section className="pm-box" data-research-engine>
+        <h4>Departemen Riset (STEP 8)</h4>
+        <div className="pm-sys-row">
+          <span className="pm-sys-ico"><Icon name="search" size={18} /></span>
+          <div>
+            <b>Mesin riset: Claude di percakapan + pencarian web sungguhan</b>
+            <small>Claude di dalam aplikasi tidak memiliki akses internet, jadi aplikasi tidak pernah mengarang riset. Permintaan riset disimpan di database, lalu Claude (chat/Claude Code) mencari di web dan menulis hasil beserta tautan sumbernya. {queued ? `${queued} permintaan menunggu.` : ''}</small>
+          </div>
+          <span className="pm-pill ok" data-state="manual-trigger"><span className="dot" />Lewat chat Claude</span>
         </div>
       </section>
 

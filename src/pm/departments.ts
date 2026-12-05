@@ -51,23 +51,25 @@ Jangan mengarang data, statistik, atau tren spesifik: kamu tidak punya akses int
   },
   {
     id: 'naskah',
-    name: 'Naskah & Copywriting',
+    name: 'Naskah (Scriptwriting)',
     robot: 'pixi',
     zone: 'workspace',
     color: '#a43cff',
     icon: 'workspace',
     mission: 'Menulis naskah/teks utama sesuai durasi dan platform.',
+    // STEP 8: naskah wajib menghormati label riset (fakta/dugaan/legenda/opini & status verifikasi)
     deliverable: 'Naskah final',
     media: [],
     instructions: (p) => {
       const t = contentType(p.contentType)
+      const guard = `\nATURAN FAKTA: gunakan hanya informasi dari hasil Riset di atas. Hal berlabel LEGENDA, DUGAAN, atau OPINI wajib disampaikan sebagai legenda/dugaan/opini (mis. "menurut cerita rakyat…", "diduga…"), bukan fakta. Poin bertanda ⚠ (belum terverifikasi) jangan dijadikan klaim pasti. Jangan menambah fakta, angka, atau kutipan baru.`
       if (t.media === 'video' || t.media === 'audio')
         return `Tulis NASKAH lengkap untuk durasi ${formatDuration(p.durationSec)} (± ${words(p)} kata ucapan).
 Format per segmen: [mm:ss–mm:ss] JUDUL SEGMEN, lalu "Narasi:" (teks yang diucapkan)${t.media === 'video' ? ' dan "Teks layar:" (teks singkat di layar)' : ''}.
-Mulai dengan hook kuat di 3 detik pertama, akhiri dengan ajakan bertindak (CTA). Pastikan total waktu pas dengan durasi.`
+Mulai dengan hook kuat di 3 detik pertama, akhiri dengan ajakan bertindak (CTA). Pastikan total waktu pas dengan durasi.` + guard
       if (t.media === 'image')
-        return `Tulis isi CAROUSEL 6–10 slide: per slide "Slide N – Judul" + teks singkat (maks 25 kata). Slide 1 = hook, slide terakhir = CTA.`
-      return `Tulis ARTIKEL lengkap (700–1200 kata) dengan judul, pembuka yang memikat, subjudul, dan penutup + CTA.`
+        return `Tulis isi CAROUSEL 6–10 slide: per slide "Slide N – Judul" + teks singkat (maks 25 kata). Slide 1 = hook, slide terakhir = CTA.` + guard
+      return `Tulis ARTIKEL lengkap (700–1200 kata) dengan judul, pembuka yang memikat, subjudul, dan penutup + CTA. Sertakan daftar sumber di akhir bila hasil riset memuat tautan.` + guard
     },
   },
   {
