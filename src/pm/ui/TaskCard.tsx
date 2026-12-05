@@ -4,14 +4,16 @@ import { Icon } from '../../components/ui/icons'
 import { MEDIA_INTEGRATIONS, mediaStatus } from '../ai/integrations'
 import { deptById } from '../departments'
 import { openResearch, approve, notify, reopenTask, restoreVersion, runDept, saveManual, stopDept, usePM } from '../pmStore'
-import type { Project, ResultDoc, Task } from '../types'
+import type { DeptId, Project, ResultDoc, Task } from '../types'
 import { aiUsable, ProviderPill, TaskBadge, useAIStatus } from './common'
 import { RESEARCH_STATUS } from '../research/catalog'
+import { isScriptProject } from '../script/catalog'
+import { ScriptStudio } from './ScriptStudio'
 
 const fmt = (ts: number) => new Date(ts).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Satu tugas departemen: jalankan AI, lihat hasil per versi, revisi, tulis manual, setujui. */
-export function TaskCard({ project, task, doc, open, onToggle }: { project: Project; task: Task; doc: ResultDoc | undefined; open: boolean; onToggle: () => void }) {
+export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDept }: { project: Project; task: Task; doc: ResultDoc | undefined; open: boolean; onToggle: () => void; results?: Partial<Record<DeptId, ResultDoc>>; onOpenDept?: (d: DeptId) => void }) {
   const d = deptById(task.dept)
   const robot = ROBOTS.find((r) => r.id === d.robot)!
   const ai = useAIStatus()
@@ -77,6 +79,11 @@ export function TaskCard({ project, task, doc, open, onToggle }: { project: Proj
         <div className="pm-task-body">
           {task.lastError && <div className="pm-error">{task.lastError}</div>}
           {stale && <div className="pm-error warn">Proses sebelumnya terhenti (halaman ditutup saat AI bekerja). Jalankan ulang atau tulis manual.</div>}
+
+          {task.dept === 'naskah' && isScriptProject(project) ? (
+            <ScriptStudio project={project} task={task} doc={doc} results={results ?? {}} ai={ai} onOpenDept={onOpenDept} />
+          ) : (
+          <>
 
           {job ? (
             <div className="pm-result live">
@@ -207,6 +214,8 @@ export function TaskCard({ project, task, doc, open, onToggle }: { project: Proj
                 </button>
               )}
             </div>
+          )}
+          </>
           )}
           {!aiUsable(ai) && !locked && (
             <div className="pm-ai-off">

@@ -56,7 +56,7 @@ Jangan mengarang data, statistik, atau tren spesifik: kamu tidak punya akses int
     zone: 'workspace',
     color: '#a43cff',
     icon: 'workspace',
-    mission: 'Menulis naskah/teks utama sesuai durasi dan platform.',
+    mission: 'Naskah profesional: hook, narasi, transisi, klimaks, penutup, CTA + estimasi durasi voice-over – tanpa mengubah fakta riset.',
     // STEP 8: naskah wajib menghormati label riset (fakta/dugaan/legenda/opini & status verifikasi)
     deliverable: 'Naskah final',
     media: [],
@@ -82,7 +82,7 @@ Mulai dengan hook kuat di 3 detik pertama, akhiri dengan ajakan bertindak (CTA).
     mission: 'Storyboard, arahan visual, dan prompt gambar.',
     deliverable: 'Storyboard + prompt gambar',
     media: ['image-gen'],
-    instructions: (p) => `Buat STORYBOARD berdasarkan naskah (jika ada). Untuk tiap adegan/slide:
+    instructions: (p) => `Buat STORYBOARD berdasarkan naskah (jika ada) – ikuti urutan adegan, timestamp, "Visual:" dan "Teks layar:" dari naskah; jangan mengubah narasi/fakta. Untuk tiap adegan/slide:
 - Nomor & waktu, deskripsi visual, jenis shot/komposisi, teks di layar, transisi.
 - "Prompt gambar (EN):" satu prompt bahasa Inggris siap dipakai generator gambar.
 Sertakan juga palet warna, gaya visual, dan ide thumbnail/cover. Format/rasio: ${specs(p)}.`,
@@ -98,7 +98,7 @@ Sertakan juga palet warna, gaya visual, dan ide thumbnail/cover. Format/rasio: $
     deliverable: 'Skrip VO + arahan audio',
     media: ['tts'],
     instructions: () => `Buat PAKET ARAHAN AUDIO:
-1. Skrip voice over siap rekam (dari naskah), dengan tanda jeda [jeda], penekanan *kata*, dan tempo.
+1. Skrip voice over siap rekam dari naskah yang disetujui (kata-kata narasi JANGAN diubah agar fakta tetap sama), dengan timestamp dari naskah, tanda jeda [jeda], penekanan *kata*, dan tempo sesuai estimasi durasi VO di naskah.
 2. Karakter suara yang disarankan (gender, usia, emosi, kecepatan).
 3. Musik latar per bagian (mood, tempo BPM, instrumen) – tanpa menyebut lagu berhak cipta.
 4. Daftar efek suara dengan waktu kemunculan.`,
@@ -114,7 +114,7 @@ Sertakan juga palet warna, gaya visual, dan ide thumbnail/cover. Format/rasio: $
     deliverable: 'Edit decision list',
     media: ['video-render'],
     instructions: (p) => `Buat RENCANA EDIT (edit decision list):
-1. Tabel urutan klip: waktu, sumber (footage/gambar/VO), aksi edit, transisi, teks/subtitle.
+1. Tabel urutan klip mengikuti timestamp & transisi naskah: waktu, sumber (footage/gambar/VO), aksi edit, transisi, teks/subtitle.
 2. Ritme & pacing per bagian, gaya subtitle.
 3. Checklist QA sebelum ekspor.
 4. Spesifikasi ekspor per platform: ${specs(p)} (resolusi, rasio, fps, format, durasi maks).`,

@@ -11,7 +11,8 @@ Kantor futuristik 3D (18 × 12 × 4 m) dengan React, TypeScript, Vite, Three.js,
 | 5 | Lingkungan 3D interaktif |
 | 6 | Dashboard UI & responsive mobile, adaptive graphics |
 | 7 | AI Project Manager (proyek, departemen, AI, database) |
-| 8 | **AI Research Department** (riset web nyata oleh Claude, sumber & verifikasi) |
+| 8 | AI Research Department (riset web nyata oleh Claude, sumber & verifikasi) |
+| 9 | **AI Scriptwriting Department** (naskah terstruktur, estimasi VO, cek fakta, revisi) |
 
 ## Menjalankan
 ```bash
@@ -69,6 +70,25 @@ ui/Research.tsx   tab "Riset": daftar, formulir, laporan lengkap, teruskan ke pr
 - **Mesin riset = Claude di percakapan dengan pencarian web sungguhan.** Claude di dalam aplikasi tidak punya internet, jadi aplikasi tidak pernah mengarang riset.
 - Alur: buat permintaan di tab **Riset** → kirim perintah ke Claude (*"jalankan riset NEO"*) → Claude menulis hasil ke `research/<id>` mengikuti [`docs/RESEARCH_PROTOCOL.md`](docs/RESEARCH_PROTOCOL.md) → **Teruskan ke proyek** → setujui di tugas Riset → dipakai departemen **Naskah (Scriptwriting)**.
 - Backend REST: `GET/PUT/DELETE /api/research[/:id]`.
+
+## STEP 9 – AI Scriptwriting Department (`src/pm/script/`)
+
+```
+script/
+├── types.ts      ScriptDoc: hook, adegan (+transisi), klimaks, penutup, CTA, fakta yang dipakai
+├── catalog.ts    gaya (storytelling, sejarah, misteri, dokumenter, edukasi, teknologi, fakta unik),
+│                 durasi (30 / 45 / 60–70 / 90 detik / lebih panjang), tempo voice-over
+├── prompt.ts     prompt Claude: hasil Riset = satu-satunya sumber fakta, anggaran kata, format JSON, revisi per bagian
+├── parse.ts      validasi jawaban Claude (tidak terstruktur → disimpan apa adanya + peringatan)
+├── estimate.ts   estimasi durasi voice-over per bagian & total (kata/detik) vs target
+├── factcheck.ts  cek otomatis: angka/tahun di luar Riset, legenda/dugaan/opini tanpa penanda
+└── toText.ts     naskah → teks bertimestamp untuk Visual, Audio, Editing
+ui/ScriptStudio.tsx   pengaturan, tampilan naskah 1–7, revisi per bagian, edit per bagian, versi, departemen berikutnya
+```
+
+- Aktif untuk Video Pendek, Video Panjang, Iklan, dan Podcast. Carousel & artikel tetap memakai format teks biasa.
+- Setiap tulis/revisi/edit = versi baru (versi lama tetap tersimpan dan bisa dipulihkan).
+- Naskah yang disetujui otomatis menjadi bahan Visual & Storyboard, Audio & Voice Over, Editing, dan Publikasi.
 
 ## Aturan untuk tahap berikutnya
 - Semua ukuran bangunan, zona, jalur jalan, dinding & pintu ada di `src/config/layout.ts`. Baca dari sana, jangan tulis angka manual.

@@ -33,6 +33,8 @@ export interface HistoryEntry {
   text: string
 }
 
+import type { ScriptDoc, ScriptSettings } from './script/types'
+
 export interface Project {
   schema: 1
   id: string
@@ -49,6 +51,8 @@ export interface Project {
   status: ProjectStatus
   tasks: Task[]
   history: HistoryEntry[]
+  /** STEP 9: pengaturan Departemen Naskah (gaya, durasi, tempo VO) */
+  script?: ScriptSettings
 }
 
 export type ResultSource = 'claude' | 'manual' | 'research'
@@ -65,6 +69,12 @@ export interface ResultVersion {
   truncated?: boolean
   /** STEP 8: id permintaan riset asal (sumber 'research') */
   researchId?: string
+  /** STEP 9: naskah terstruktur (hook, adegan, transisi, klimaks, penutup, CTA) */
+  script?: ScriptDoc
+  /** pengaturan yang dipakai saat versi ini dibuat */
+  scriptSettings?: ScriptSettings
+  /** jawaban AI tidak bisa dibaca sebagai naskah terstruktur */
+  scriptError?: string
 }
 
 export interface ResultDoc {

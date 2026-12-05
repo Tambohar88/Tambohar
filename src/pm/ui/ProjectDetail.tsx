@@ -85,7 +85,7 @@ export function ProjectDetail({ id }: { id: string }) {
       {tab === 'tasks' ? (
         <div className="pm-tasks">
           {p.tasks.map((t) => (
-            <TaskCard key={t.dept} project={p} task={t} doc={results[t.dept]} open={openDept === t.dept} onToggle={() => setOpenDept(openDept === t.dept ? ('' as DeptId) : t.dept)} />
+            <TaskCard key={t.dept} project={p} task={t} doc={results[t.dept]} open={openDept === t.dept} onToggle={() => setOpenDept(openDept === t.dept ? ('' as DeptId) : t.dept)} results={results} onOpenDept={(d) => (setOpenDept(d), setTimeout(() => document.querySelector(`[data-task="${d}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60))} />
           ))}
         </div>
       ) : (

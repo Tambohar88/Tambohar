@@ -7,6 +7,12 @@ import { AIError } from './ai/types'
 import { connectRepository } from './storage'
 import { fitResultDoc, newId, type ProjectRepository, type RepoInfo } from './storage/types'
 import type { ResearchCategory, ResearchRequest } from './research/types'
+import { isScriptProject, settingsOf, targetRange, durationLabel, style as scriptStyle } from './script/catalog'
+import { buildScriptPrompt, SECTION_LABEL } from './script/prompt'
+import { parseScript } from './script/parse'
+import { estimateVO, mmss } from './script/estimate'
+import { scriptToText } from './script/toText'
+import type { ScriptDoc, ScriptSettings, SectionKey } from './script/types'
 import { normalizeResult } from './research/validate'
 import { researchToText } from './research/toText'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
@@ -311,7 +317,7 @@ export function isRunning(projectId: string, dept: DeptId) {
 }
 
 /** Jalankan departemen dengan AI (Claude). `note` = catatan revisi → versi baru dari versi terakhir. */
-export async function runDept(projectId: string, dept: DeptId, note?: string) {
+export async function runDept(projectId: string, dept: DeptId, note?: string, section: SectionKey | 'all' = 'all') {
   const key = jobKey(projectId, dept)
   if (state.running[key]) return
   const provider = textProvider()
@@ -328,7 +334,11 @@ export async function runDept(projectId: string, dept: DeptId, note?: string) {
   const doc = captured[dept]
   const prev = doc?.versions[doc.versions.length - 1]
   const revision = note && prev ? { prev, note } : undefined
-  const prompt = buildPrompt(p, dept, captured, revision)
+  // STEP 9: Departemen Naskah untuk video/audio → naskah terstruktur (JSON) + estimasi VO + cek fakta
+  const scriptMode = dept === 'naskah' && isScriptProject(p)
+  const ss = scriptMode ? settingsOf(p) : null
+  const prompt = ss ? buildScriptPrompt(p, ss, captured.riset, revision && { ...revision, section }) : buildPrompt(p, dept, captured, revision)
+  const noteText = revision && section !== 'all' ? `[${SECTION_LABEL[section]}] ${note}` : note
 
   const ctl = new AbortController()
   controllers.set(key, ctl)
@@ -343,7 +353,7 @@ export async function runDept(projectId: string, dept: DeptId, note?: string) {
         t.lastError = null
         t.updatedAt = Date.now()
       },
-      revision ? { type: 'revision', dept, text: `Revisi diminta ke AI: "${note!.slice(0, 140)}"` } : { type: 'run', dept, text: `${name} mulai dikerjakan oleh ${provider.name}` },
+      revision ? { type: 'revision', dept, text: `Revisi diminta ke AI: "${noteText!.slice(0, 140)}"` } : { type: 'run', dept, text: `${name} mulai dikerjakan oleh ${provider.name}` },
     )
     const res = await provider.run({
       prompt,
@@ -354,13 +364,26 @@ export async function runDept(projectId: string, dept: DeptId, note?: string) {
       },
     })
     const approvedV = findProject(projectId)?.tasks.find((t) => t.dept === dept)?.approvedV ?? null
+    let text = res.text
+    let extra: Partial<ResultVersion> = {}
+    let info = ''
+    if (ss) {
+      const sd = parseScript(res.text)
+      if (sd) {
+        const e = estimateVO(sd, ss)
+        text = scriptToText(sd, ss, e)
+        extra = { script: sd, scriptSettings: ss }
+        info = ` · VO ± ${mmss(e.seconds)}`
+      } else extra = { scriptError: 'Jawaban Claude tidak berformat naskah terstruktur – teks disimpan apa adanya. Coba "Buat ulang".' }
+    }
     const { next, count } = await addVersion(projectId, dept, latestDoc(projectId, dept, doc), {
-      text: res.text,
+      text,
       source: 'claude',
       createdAt: Date.now(),
       model: res.model,
       truncated: res.truncated || undefined,
-      note: revision ? note : undefined,
+      note: revision ? noteText : undefined,
+      ...extra,
     }, approvedV)
     await mutate(
       projectId,
@@ -370,7 +393,7 @@ export async function runDept(projectId: string, dept: DeptId, note?: string) {
         t.versions = count
         t.updatedAt = Date.now()
       },
-      { type: 'result', dept, text: `Hasil v${next} tersimpan (${res.model})${res.truncated ? ' · terpotong batas panjang' : ''} – menunggu review` },
+      { type: 'result', dept, text: `Hasil v${next} tersimpan (${res.model})${info}${res.truncated ? ' · terpotong batas panjang' : ''} – menunggu review` },
     )
     notify(`${name}: hasil v${next} siap direview`)
   } catch (e) {
@@ -418,6 +441,50 @@ export async function saveManual(projectId: string, dept: DeptId, text: string, 
     { type: 'manual', dept, text: `${deptById(dept).name}: v${next} ditulis manual${note ? ` – ${note.slice(0, 100)}` : ''}` },
   )
   notify(`v${next} tersimpan`)
+}
+
+// ---------------------------------------------------------------- STEP 9 · Departemen Naskah
+/** simpan pengaturan naskah (gaya, durasi, tempo) – durasi proyek ikut disesuaikan */
+export async function setScriptSettings(projectId: string, ss: ScriptSettings) {
+  const p = findProject(projectId)
+  if (!p) return
+  const before = settingsOf(p)
+  if (JSON.stringify(before) === JSON.stringify(ss) && p.script) return
+  await mutate(
+    projectId,
+    (x) => {
+      x.script = ss
+      x.durationSec = targetRange(ss).target
+    },
+    { type: 'edited', dept: 'naskah', text: `Pengaturan naskah: ${scriptStyle(ss.style).label} · ${durationLabel(ss)} · tempo ${ss.pace}` },
+  )
+}
+
+/** simpan naskah yang diedit per bagian sebagai versi baru (estimasi VO dihitung ulang) */
+export async function saveScript(projectId: string, sd: ScriptDoc, note?: string) {
+  const p = findProject(projectId)
+  if (!p) return
+  const ss = settingsOf(p)
+  const e = estimateVO(sd, ss)
+  const { next, count } = await addVersion(
+    projectId,
+    'naskah',
+    latestDoc(projectId, 'naskah'),
+    { text: scriptToText(sd, ss, e), source: 'manual', createdAt: Date.now(), note: note?.trim() || undefined, script: sd, scriptSettings: ss },
+    task(p, 'naskah').approvedV,
+  )
+  await mutate(
+    projectId,
+    (x) => {
+      const t = task(x, 'naskah')
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'manual', dept: 'naskah', text: `Naskah v${next} diedit manual · VO ± ${mmss(e.seconds)}${note ? ` – ${note.slice(0, 100)}` : ''}` },
+  )
+  notify(`Naskah v${next} tersimpan`)
 }
 
 export async function approve(projectId: string, dept: DeptId, v: number) {
