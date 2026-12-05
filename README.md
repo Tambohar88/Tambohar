@@ -12,7 +12,8 @@ Kantor futuristik 3D (18 × 12 × 4 m) dengan React, TypeScript, Vite, Three.js,
 | 6 | Dashboard UI & responsive mobile, adaptive graphics |
 | 7 | AI Project Manager (proyek, departemen, AI, database) |
 | 8 | AI Research Department (riset web nyata oleh Claude, sumber & verifikasi) |
-| 9 | **AI Scriptwriting Department** (naskah terstruktur, estimasi VO, cek fakta, revisi) |
+| 9 | AI Scriptwriting Department (naskah terstruktur, estimasi VO, cek fakta, revisi) |
+| 10 | **AI Visual Production Department** (storyboard, prompt gambar & video, konsistensi karakter) |
 
 ## Menjalankan
 ```bash
@@ -89,6 +90,25 @@ ui/ScriptStudio.tsx   pengaturan, tampilan naskah 1–7, revisi per bagian, edit
 - Aktif untuk Video Pendek, Video Panjang, Iklan, dan Podcast. Carousel & artikel tetap memakai format teks biasa.
 - Setiap tulis/revisi/edit = versi baru (versi lama tetap tersimpan dan bisa dipulihkan).
 - Naskah yang disetujui otomatis menjadi bahan Visual & Storyboard, Audio & Voice Over, Editing, dan Publikasi.
+
+## STEP 10 – AI Visual Production Department (`src/pm/visual/`)
+
+```
+visual/
+├── types.ts     Storyboard: panduan visual, lembar karakter, latar, adegan (visual, prompt gambar/animasi, kamera, cahaya, transisi, klip)
+├── catalog.ts   gaya visual, rasio (default dari platform), panjang klip, daftar gerakan kamera & transisi
+├── scenes.ts    pembagian naskah → adegan + durasi (dari estimasi voice-over) + jumlah klip
+├── prompt.ts    prompt Claude (narasi & durasi dikunci, revisi per adegan / karakter)
+├── parse.ts     validasi jawaban Claude → storyboard dengan jumlah adegan = naskah
+├── compose.ts   prompt final: deskripsi karakter disisipkan identik ke setiap prompt (konsistensi)
+├── check.ts     cek kelengkapan & konsistensi (karakter/latar tak dikenal, field kosong)
+├── formats.ts   ekspor: Google Flow, Gambar→Video (Runway/Kling/Luma/Pika…), generator gambar (--ar), JSON, CSV
+└── toText.ts    storyboard → teks untuk Editing & Publikasi
+ui/VisualStudio.tsx
+```
+
+- Tidak ada gambar/video yang dibuat aplikasi: generator gambar & video ditandai **Belum terhubung**; prompt disalin ke Google Flow atau platform lain.
+- Semua storyboard & prompt disimpan per versi di hasil proyek (`projects/<id>/results/visual`).
 
 ## Aturan untuk tahap berikutnya
 - Semua ukuran bangunan, zona, jalur jalan, dinding & pintu ada di `src/config/layout.ts`. Baca dari sana, jangan tulis angka manual.

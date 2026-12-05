@@ -349,6 +349,51 @@
   .sc-next-item { flex: 1 1 100%; }
 }
 
+/* ---------- STEP 10 · Produksi Visual ---------- */
+.vs-gen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 176, 60, 0.06); border: 1px dashed rgba(255, 176, 60, 0.45); font-size: 13px; }
+.vs-gen > div { flex: 1 1 260px; display: grid; gap: 3px; min-width: 0; }
+.vs-gen small { opacity: 0.75; line-height: 1.45; }
+.vs-plan { text-align: left; align-items: stretch; }
+.vs-slots { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.vs-slots li { display: grid; grid-template-columns: 26px 92px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px dashed rgba(255, 255, 255, 0.08); }
+.vs-slots li > b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(31, 139, 255, 0.2); font-size: 12px; }
+.vs-slots code { color: #ffcf85; font-variant-numeric: tabular-nums; }
+.vs-slots span { min-width: 0; overflow-wrap: anywhere; }
+.vs-slots small { opacity: 0.65; }
+.vs-scenes { display: flex; flex-direction: column; gap: 12px; }
+.vs-scene { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(31, 139, 255, 0.05); border: 1px solid rgba(31, 139, 255, 0.3); min-width: 0; }
+.vs-scene header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vs-num { font-size: 15px; }
+.vs-dur { font-size: 12.5px; color: #ffcf85; font-variant-numeric: tabular-nums; }
+.vs-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.08); }
+.vs-chip.c { background: rgba(164, 60, 255, 0.18); color: #e3c2ff; }
+.vs-chip.l { background: rgba(60, 240, 138, 0.14); color: #b9ffd7; }
+.vs-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-field { min-width: 0; }
+.vs-field > span, .vs-prompt span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; margin-bottom: 3px; }
+.vs-field p { margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.vs-field[data-f=narration] p { font-style: italic; opacity: 0.9; }
+.vs-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.vs-prompt { padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); min-width: 0; }
+.vs-prompt > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vs-prompt p { margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+.vs-char { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.vs-char:first-of-type { border-top: 0; }
+.vs-char p { margin: 4px 0 0; font-size: 13px; opacity: 0.85; overflow-wrap: anywhere; }
+.vs-char > div { min-width: 0; }
+.vs-small { margin: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.vs-export { display: flex; flex-direction: column; gap: 10px; }
+.vs-export-text { max-height: 340px; font-size: 12px; }
+.vs-edit-char { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.vs .pm-choices select { min-height: 40px; padding: 0 10px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--white); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .vs-grid3 { grid-template-columns: 1fr; }
+  .vs-scene { padding: 12px; }
+  .vs-slots li { grid-template-columns: 24px 80px 1fr; }
+  .vs-slots small { grid-column: 3; }
+  .vs-char { flex-direction: column; }
+}
+
 /* ---------- responsif ---------- */
 @media (max-width: 1000px) {
   .pm-stats { grid-template-columns: repeat(3, 1fr); }

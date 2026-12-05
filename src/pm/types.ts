@@ -34,6 +34,7 @@ export interface HistoryEntry {
 }
 
 import type { ScriptDoc, ScriptSettings } from './script/types'
+import type { SceneSlot, Storyboard, VisualSettings } from './visual/types'
 
 export interface Project {
   schema: 1
@@ -53,6 +54,8 @@ export interface Project {
   history: HistoryEntry[]
   /** STEP 9: pengaturan Departemen Naskah (gaya, durasi, tempo VO) */
   script?: ScriptSettings
+  /** STEP 10: pengaturan Departemen Produksi Visual (gaya, rasio, panjang klip) */
+  visual?: VisualSettings
 }
 
 export type ResultSource = 'claude' | 'manual' | 'research'
@@ -75,6 +78,14 @@ export interface ResultVersion {
   scriptSettings?: ScriptSettings
   /** jawaban AI tidak bisa dibaca sebagai naskah terstruktur */
   scriptError?: string
+  /** STEP 10: storyboard terstruktur + prompt (disimpan di proyek) */
+  storyboard?: Storyboard
+  visualSettings?: VisualSettings
+  /** adegan & durasi hasil pembagian naskah saat storyboard dibuat */
+  slots?: SceneSlot[]
+  /** versi naskah yang dipakai */
+  scriptV?: number
+  storyboardError?: string
 }
 
 export interface ResultDoc {

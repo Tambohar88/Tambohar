@@ -13,6 +13,13 @@ import { parseScript } from './script/parse'
 import { estimateVO, mmss } from './script/estimate'
 import { scriptToText } from './script/toText'
 import type { ScriptDoc, ScriptSettings, SectionKey } from './script/types'
+import { isVisualProject, visualSettingsOf } from './visual/catalog'
+import { sceneSlots } from './visual/scenes'
+import { buildVisualPrompt, type VisualScope } from './visual/prompt'
+import { parseStoryboard } from './visual/parse'
+import { storyboardToText } from './visual/toText'
+import type { SceneSlot, Storyboard, VisualSettings } from './visual/types'
+import { referenceVersion } from './ai/prompt'
 import { normalizeResult } from './research/validate'
 import { researchToText } from './research/toText'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
@@ -317,7 +324,7 @@ export function isRunning(projectId: string, dept: DeptId) {
 }
 
 /** Jalankan departemen dengan AI (Claude). `note` = catatan revisi → versi baru dari versi terakhir. */
-export async function runDept(projectId: string, dept: DeptId, note?: string, section: SectionKey | 'all' = 'all') {
+export async function runDept(projectId: string, dept: DeptId, note?: string, section: SectionKey | 'all' | VisualScope = 'all') {
   const key = jobKey(projectId, dept)
   if (state.running[key]) return
   const provider = textProvider()
@@ -337,8 +344,24 @@ export async function runDept(projectId: string, dept: DeptId, note?: string, se
   // STEP 9: Departemen Naskah untuk video/audio → naskah terstruktur (JSON) + estimasi VO + cek fakta
   const scriptMode = dept === 'naskah' && isScriptProject(p)
   const ss = scriptMode ? settingsOf(p) : null
-  const prompt = ss ? buildScriptPrompt(p, ss, captured.riset, revision && { ...revision, section }) : buildPrompt(p, dept, captured, revision)
-  const noteText = revision && section !== 'all' ? `[${SECTION_LABEL[section]}] ${note}` : note
+  // STEP 10: Produksi Visual untuk video → storyboard terstruktur dari naskah yang disetujui
+  const visualMode = dept === 'visual' && isVisualProject(p)
+  const vs = visualMode ? visualSettingsOf(p) : null
+  let vctx: { slots: SceneSlot[]; scriptV: number } | null = null
+  if (vs) {
+    const ref = referenceVersion(p, captured.naskah)
+    if (!ref?.script) {
+      notify('Naskah terstruktur belum ada. Tulis & setujui naskah di Departemen Naskah dulu.', 'err')
+      return
+    }
+    vctx = { slots: sceneSlots(ref.script, ref.scriptSettings ?? settingsOf(p), vs.clipSec), scriptV: ref.v }
+  }
+  const prompt = ss
+    ? buildScriptPrompt(p, ss, captured.riset, revision && { ...revision, section: section as SectionKey | 'all' })
+    : vs && vctx
+      ? buildVisualPrompt(p, vs, vctx.slots, referenceVersion(p, captured.naskah)!.script!.title, revision && { ...revision, scope: section as VisualScope })
+      : buildPrompt(p, dept, captured, revision)
+  const noteText = revision && section !== 'all' ? `[${section in SECTION_LABEL ? SECTION_LABEL[section as SectionKey] : section === 'characters' ? 'Karakter & latar' : 'Adegan ' + section.split(':')[1]}] ${note}` : note
 
   const ctl = new AbortController()
   controllers.set(key, ctl)
@@ -375,6 +398,14 @@ export async function runDept(projectId: string, dept: DeptId, note?: string, se
         extra = { script: sd, scriptSettings: ss }
         info = ` · VO ± ${mmss(e.seconds)}`
       } else extra = { scriptError: 'Jawaban Claude tidak berformat naskah terstruktur – teks disimpan apa adanya. Coba "Buat ulang".' }
+    }
+    if (vs && vctx) {
+      const sb = parseStoryboard(res.text, vctx.slots)
+      if (sb) {
+        text = storyboardToText(sb, vctx.slots, vs)
+        extra = { storyboard: sb, visualSettings: vs, slots: vctx.slots, scriptV: vctx.scriptV }
+        info = ` · ${vctx.slots.length} adegan, ${vctx.slots.reduce((a, x) => a + x.clips, 0)} klip`
+      } else extra = { storyboardError: 'Jawaban Claude tidak berformat storyboard terstruktur – teks disimpan apa adanya. Coba "Buat ulang".', scriptV: vctx.scriptV }
     }
     const { next, count } = await addVersion(projectId, dept, latestDoc(projectId, dept, doc), {
       text,
@@ -487,6 +518,38 @@ export async function saveScript(projectId: string, sd: ScriptDoc, note?: string
   notify(`Naskah v${next} tersimpan`)
 }
 
+// ---------------------------------------------------------------- STEP 10 · Produksi Visual
+export async function setVisualSettings(projectId: string, vs: VisualSettings) {
+  const p = findProject(projectId)
+  if (!p || JSON.stringify(visualSettingsOf(p)) === JSON.stringify(vs) && p.visual) return
+  await mutate(projectId, (x) => (x.visual = vs), { type: 'edited', dept: 'visual', text: `Pengaturan visual: ${vs.style} · ${vs.aspect} · klip ${vs.clipSec} dtk` })
+}
+
+/** simpan storyboard yang diedit sebagai versi baru (adegan & durasi tetap dari versi asal) */
+export async function saveStoryboard(projectId: string, sb: Storyboard, base: { slots: SceneSlot[]; vs: VisualSettings; scriptV?: number }, note?: string) {
+  const p = findProject(projectId)
+  if (!p) return
+  const { next, count } = await addVersion(
+    projectId,
+    'visual',
+    latestDoc(projectId, 'visual'),
+    { text: storyboardToText(sb, base.slots, base.vs), source: 'manual', createdAt: Date.now(), note: note?.trim() || undefined, storyboard: sb, visualSettings: base.vs, slots: base.slots, scriptV: base.scriptV },
+    task(p, 'visual').approvedV,
+  )
+  await mutate(
+    projectId,
+    (x) => {
+      const t = task(x, 'visual')
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'manual', dept: 'visual', text: `Storyboard v${next} diedit manual${note ? ` – ${note.slice(0, 100)}` : ''}` },
+  )
+  notify(`Storyboard v${next} tersimpan`)
+}
+
 export async function approve(projectId: string, dept: DeptId, v: number) {
   await mutate(
     projectId,
@@ -519,7 +582,23 @@ export async function restoreVersion(projectId: string, dept: DeptId, v: number)
   const doc = latestDoc(projectId, dept)
   const src = doc?.versions.find((x) => x.v === v)
   if (!src) return
-  await saveManual(projectId, dept, src.text, `Dipulihkan dari v${v}`)
+  const p = findProject(projectId)
+  if (!p) return
+  // salin juga data terstruktur (naskah/storyboard) agar versi pulihan tetap utuh
+  const { v: _old, note: _n, createdAt: _c, model: _m, source: _s, ...rest } = src
+  const { next, count } = await addVersion(projectId, dept, doc, { ...rest, source: 'manual', createdAt: Date.now(), note: `Dipulihkan dari v${v}` }, task(p, dept).approvedV)
+  await mutate(
+    projectId,
+    (x) => {
+      const t = task(x, dept)
+      t.status = 'review'
+      t.versions = count
+      t.lastError = null
+      t.updatedAt = Date.now()
+    },
+    { type: 'restored', dept, text: `${deptById(dept).name}: v${next} dipulihkan dari v${v}` },
+  )
+  notify(`v${next} dipulihkan dari v${v}`)
 }
 
 // ---------------------------------------------------------------- STEP 8 · Departemen Riset

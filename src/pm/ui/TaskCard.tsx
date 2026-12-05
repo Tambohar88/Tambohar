@@ -9,6 +9,8 @@ import { aiUsable, ProviderPill, TaskBadge, useAIStatus } from './common'
 import { RESEARCH_STATUS } from '../research/catalog'
 import { isScriptProject } from '../script/catalog'
 import { ScriptStudio } from './ScriptStudio'
+import { VisualStudio } from './VisualStudio'
+import { isVisualProject } from '../visual/catalog'
 
 const fmt = (ts: number) => new Date(ts).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -82,6 +84,8 @@ export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDe
 
           {task.dept === 'naskah' && isScriptProject(project) ? (
             <ScriptStudio project={project} task={task} doc={doc} results={results ?? {}} ai={ai} onOpenDept={onOpenDept} />
+          ) : task.dept === 'visual' && isVisualProject(project) ? (
+            <VisualStudio project={project} task={task} doc={doc} results={results ?? {}} ai={ai} onOpenDept={onOpenDept} />
           ) : (
           <>
 
@@ -224,7 +228,7 @@ export function TaskCard({ project, task, doc, open, onToggle, results, onOpenDe
             </div>
           )}
 
-          {d.media.length > 0 && (
+          {d.media.length > 0 && !(task.dept === 'visual' && isVisualProject(project)) && (
             <div className="pm-media">
               {d.media.map((m) => {
                 const meta = MEDIA_INTEGRATIONS.find((x) => x.id === m)!

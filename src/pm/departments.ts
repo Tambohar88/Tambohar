@@ -74,14 +74,14 @@ Mulai dengan hook kuat di 3 detik pertama, akhiri dengan ajakan bertindak (CTA).
   },
   {
     id: 'visual',
-    name: 'Visual & Storyboard',
+    name: 'Produksi Visual',
     robot: 'lumi',
     zone: 'workspace',
     color: '#1f8bff',
     icon: 'focus',
-    mission: 'Storyboard, arahan visual, dan prompt gambar.',
-    deliverable: 'Storyboard + prompt gambar',
-    media: ['image-gen'],
+    mission: 'Storyboard per adegan: durasi, visual direction, prompt gambar & animasi, kamera, cahaya, karakter konsisten, transisi.',
+    deliverable: 'Storyboard + prompt gambar & video',
+    media: ['image-gen', 'video-gen'],
     instructions: (p) => `Buat STORYBOARD berdasarkan naskah (jika ada) – ikuti urutan adegan, timestamp, "Visual:" dan "Teks layar:" dari naskah; jangan mengubah narasi/fakta. Untuk tiap adegan/slide:
 - Nomor & waktu, deskripsi visual, jenis shot/komposisi, teks di layar, transisi.
 - "Prompt gambar (EN):" satu prompt bahasa Inggris siap dipakai generator gambar.
