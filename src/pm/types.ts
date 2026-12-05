@@ -1,0 +1,71 @@
+/**
+ * STEP 7 – AI Project Manager: model data.
+ * Satu proyek = satu dokumen (meta + tugas per departemen + riwayat).
+ * Hasil tiap tahap disimpan terpisah (satu dokumen per departemen, berisi semua versi/revisi)
+ * agar dokumen proyek tetap kecil.
+ */
+export type ProjectStatus = 'pending' | 'in_progress' | 'review' | 'approved' | 'completed'
+export type TaskStatus = 'pending' | 'in_progress' | 'review' | 'approved'
+export type DeptId = 'riset' | 'naskah' | 'visual' | 'audio' | 'editing' | 'publikasi'
+export type ContentTypeId = 'short-video' | 'long-video' | 'ad' | 'podcast' | 'carousel' | 'article'
+export type PlatformId =
+  | 'youtube' | 'yt-shorts' | 'tiktok' | 'ig-reels' | 'ig-feed' | 'facebook' | 'x' | 'linkedin' | 'spotify' | 'website'
+
+export interface Task {
+  dept: DeptId
+  status: TaskStatus
+  /** jumlah versi hasil yang tersimpan (0 = belum ada hasil) */
+  versions: number
+  /** versi yang disetujui (null = belum) */
+  approvedV: number | null
+  updatedAt: number
+  /** pesan galat terakhir (mis. izin Claude ditolak) */
+  lastError?: string | null
+}
+
+export type HistoryType =
+  | 'created' | 'edited' | 'run' | 'result' | 'manual' | 'revision' | 'approved' | 'reopened' | 'completed' | 'error' | 'restored'
+
+export interface HistoryEntry {
+  at: number
+  type: HistoryType
+  dept?: DeptId
+  text: string
+}
+
+export interface Project {
+  schema: 1
+  id: string
+  name: string
+  contentType: ContentTypeId
+  platforms: PlatformId[]
+  /** durasi target dalam detik (null untuk konten non-video/audio) */
+  durationSec: number | null
+  brief: string
+  createdAt: number
+  updatedAt: number
+  completedAt: number | null
+  /** disimpan agar mudah difilter; selalu = deriveStatus(project) */
+  status: ProjectStatus
+  tasks: Task[]
+  history: HistoryEntry[]
+}
+
+export type ResultSource = 'claude' | 'manual'
+
+export interface ResultVersion {
+  v: number
+  text: string
+  source: ResultSource
+  createdAt: number
+  /** catatan revisi yang menghasilkan versi ini */
+  note?: string
+  /** model/tier yang menjawab (untuk sumber 'claude') */
+  model?: string
+  truncated?: boolean
+}
+
+export interface ResultDoc {
+  dept: DeptId
+  versions: ResultVersion[]
+}

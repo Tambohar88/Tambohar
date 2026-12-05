@@ -1,0 +1,66 @@
+import type { Project, ResultDoc } from '../types'
+import type { ProjectRepository } from './types'
+
+/**
+ * Cadangan untuk mode pengembangan lokal (`npm run dev` tanpa backend): localStorage browser.
+ * Ditandai jelas di UI karena data hanya ada di browser ini.
+ */
+export function createLocalRepository(prefix = 'neo-pm'): ProjectRepository {
+  const PK = prefix + ':projects'
+  const RK = (id: string) => `${prefix}:results:${id}`
+  const read = <T,>(k: string, d: T): T => {
+    try {
+      const s = localStorage.getItem(k)
+      return s ? (JSON.parse(s) as T) : d
+    } catch {
+      return d
+    }
+  }
+  const write = (k: string, v: unknown) => {
+    try {
+      localStorage.setItem(k, JSON.stringify(v))
+    } catch {
+      throw new Error('Penyimpanan browser penuh.')
+    }
+  }
+  const subs = new Set<() => void>()
+  const emit = () => subs.forEach((f) => f())
+  window.addEventListener('storage', (e) => e.key?.startsWith(prefix) && emit())
+
+  return {
+    kind: 'local',
+    label: 'Penyimpanan Browser (lokal)',
+    detail: 'Mode pengembangan · data hanya ada di browser ini',
+    subscribeProjects(next) {
+      const f = () => next(Object.values(read<Record<string, Project>>(PK, {})))
+      subs.add(f)
+      queueMicrotask(f)
+      return () => void subs.delete(f)
+    },
+    async saveProject(p) {
+      const all = read<Record<string, Project>>(PK, {})
+      all[p.id] = p
+      write(PK, all)
+      emit()
+    },
+    async deleteProject(id) {
+      const all = read<Record<string, Project>>(PK, {})
+      delete all[id]
+      write(PK, all)
+      localStorage.removeItem(RK(id))
+      emit()
+    },
+    subscribeResults(projectId, next) {
+      const f = () => next(Object.values(read<Record<string, ResultDoc>>(RK(projectId), {})))
+      subs.add(f)
+      queueMicrotask(f)
+      return () => void subs.delete(f)
+    },
+    async saveResult(projectId, doc) {
+      const all = read<Record<string, ResultDoc>>(RK(projectId), {})
+      all[doc.dept] = doc
+      write(RK(projectId), all)
+      emit()
+    },
+  }
+}

@@ -7,6 +7,7 @@ import { LOUNGE_LIGHT_INFO, RELAX_LIGHT_INFO } from '../lounge/lights'
 import { goRoom } from './Sidebar'
 import { Icon } from './icons'
 import { ROOM_NAV, type RoomKey } from './rooms'
+import { openPM } from '../../pm/pmStore'
 
 function Tile({ label, value, tone }: { label: string; value: ReactNode; tone?: 'ok' | 'off' | 'err' }) {
   return (
@@ -150,6 +151,9 @@ export function RoomInfo({ room }: { room: RoomKey }) {
               }}
             >
               <Icon name="power" size={16} /> {online ? 'Shutdown sistem' : 'Boot sistem'}
+            </button>
+            <button className="hud-btn active" onClick={() => openPM()}>
+              <Icon name="projects" size={16} /> AI Project Manager
             </button>
           </div>
         </>

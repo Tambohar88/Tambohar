@@ -7,7 +7,9 @@
     "dev": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "server": "node server/pm-server.mjs",
+    "dev:api": "VITE_PM_API_URL=http://localhost:8787 vite --host"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

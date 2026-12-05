@@ -4,6 +4,7 @@ import { CameraToolbar } from './CameraToolbar'
 import { InfoPanel } from './InfoPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { Toast } from './Toast'
+import { ProjectManager } from '../../pm/ui/ProjectManager'
 
 /**
  * STEP 6: dashboard futuristik di atas scene 3D.
@@ -20,6 +21,8 @@ export function Hud() {
       <CameraToolbar />
       <Toast />
       <SettingsPanel />
+      {/* STEP 7 */}
+      <ProjectManager />
     </>
   )
 }

@@ -17,12 +17,16 @@ import { FurnitureDrivers } from '../furniture/Drivers'
 import { GamingLounge } from '../lounge/GamingLounge'
 import { LightModeDriver } from '../lounge/lights'
 import { RelaxingCorner } from '../relax/RelaxingCorner'
+import { usePM } from '../../pm/pmStore'
 
 const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|Android/i.test(navigator.userAgent)
 
 export function Scene() {
+  // STEP 7: rendering 3D dijeda saat AI Project Manager menutupi layar (hemat GPU/baterai)
+  const paused = usePM((s) => s.open)
   return (
     <Canvas
+      frameloop={paused ? 'never' : 'always'}
       shadows="percentage"
       dpr={isMobile ? [1, 1.75] : [1, 2]}
       gl={{ antialias: !isMobile, powerPreference: 'high-performance' }}

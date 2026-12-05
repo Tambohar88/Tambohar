@@ -1,6 +1,7 @@
 import { cameraCommands, studio, useStudio } from '../../state/store'
 import { Icon } from './icons'
 import { ROOM_NAV, roomId, roomOf, type RoomKey } from './rooms'
+import { openPM, usePM } from '../../pm/pmStore'
 
 /** Buka panel ruangan + pindahkan kamera dengan transisi halus. */
 export function goRoom(key: RoomKey) {
@@ -17,7 +18,9 @@ export function Sidebar() {
   const selected = useStudio((s) => s.selected)
   const activeZone = useStudio((s) => s.activeZone)
   const collapsed = useStudio((s) => s.sidebarCollapsed)
-  const current: RoomKey = roomOf(selected) ?? activeZone ?? 'overview'
+  const pmOpen = usePM((s) => s.open)
+  const active = usePM((s) => s.projects.filter((p) => p.status !== 'completed').length)
+  const current: RoomKey | null = pmOpen ? null : roomOf(selected) ?? activeZone ?? 'overview'
   return (
     <nav className={'dash-sidebar hide-immersive' + (collapsed ? ' collapsed' : '')} aria-label="Navigasi ruangan">
       <div className="side-title">Navigasi</div>
@@ -41,6 +44,18 @@ export function Sidebar() {
             </button>
           </li>
         ))}
+        {/* STEP 7: AI Project Manager */}
+        <li className="side-sep" aria-hidden="true" />
+        <li>
+          <button className={'side-item pm-nav' + (pmOpen ? ' active' : '')} style={{ ['--c' as string]: '#3cf08a' }} onClick={() => openPM()} aria-current={pmOpen ? 'page' : undefined} title="AI Project Manager">
+            <span className="side-icon">
+              <Icon name="projects" />
+              {active > 0 && <em className="side-count">{active}</em>}
+            </span>
+            <span className="side-label">Project Manager</span>
+            <span className="side-short">Proyek</span>
+          </button>
+        </li>
       </ul>
       <button
         className="side-collapse"

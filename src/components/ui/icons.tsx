@@ -23,6 +23,20 @@ const P: Record<string, string> = {
   expand: 'M13 17l5-5-5-5M6 17l5-5-5-5',
   power: 'M12 2v10M18.4 6.6a9 9 0 11-12.8 0',
   focus: 'M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5M12 9a3 3 0 100 6 3 3 0 000-6z',
+  // STEP 7 – Project Manager
+  projects: 'M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1zM8 6H6a2 2 0 00-2 2v11a2 2 0 002 2h12a2 2 0 002-2V8a2 2 0 00-2-2h-2M8 12h8M8 16h5',
+  play: 'M7 4l13 8-13 8z',
+  stop: 'M6 6h12v12H6z',
+  check: 'M4 12l5 5L20 6',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  history: 'M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8M3 3v5h5M12 7v5l3 2',
+  revise: 'M21 12a9 9 0 11-3-6.7M21 4v5h-5M9 12l2 2 4-4',
+  cloud: 'M7 18h10a4 4 0 00.5-8A6 6 0 006 9.5 4.3 4.3 0 007 18z',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
 }
 
 export type IconName = keyof typeof P

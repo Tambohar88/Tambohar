@@ -2,6 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { ROBOTS, robotSelectId } from '../../config/robots'
 import { cameraCommands, reactRobot, studio } from '../../state/store'
 import { ROBOT_LIVE } from '../robots/common'
+import { DEPARTMENTS } from '../../pm/departments'
+import { openPM } from '../../pm/pmStore'
 
 const STAT_LABEL = { energi: 'Energi', kecerdasan: 'Kecerdasan', kecepatan: 'Kecepatan', empati: 'Empati' } as const
 
@@ -18,6 +20,7 @@ export function RobotCard({ id }: { id: string }) {
     return () => window.clearInterval(t)
   }, [id])
   if (!def) return null
+  const depts = DEPARTMENTS.filter((d) => d.robot === def.id)
   const go = (d: number) => studio.set({ selected: robotSelectId(ROBOTS[(idx + d + ROBOTS.length) % ROBOTS.length].id) })
   const focus = () => {
     const p = ROBOT_LIVE[id]?.pos
@@ -45,6 +48,12 @@ export function RobotCard({ id }: { id: string }) {
           ))}
         </dd>
       </dl>
+      {depts.length > 0 && (
+        <button className="robot-depts" onClick={() => openPM()}>
+          <span>Departemen (AI Project Manager)</span>
+          <b>{depts.map((d) => d.name).join(' · ')}</b>
+        </button>
+      )}
       <ul className="abilities">
         {def.abilities.map((a) => (
           <li key={a}>{a}</li>

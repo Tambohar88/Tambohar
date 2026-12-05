@@ -7,6 +7,7 @@ import { RoomInfo } from './RoomInfo'
 import { Icon } from './icons'
 import { ROOM_NAV, roomId, roomOf, type RoomKey } from './rooms'
 import { cameraCommands, isScreenOn, setAllMonitors, setMonitor, studio, useStudio } from '../../state/store'
+import { pm } from '../../pm/pmStore'
 
 /** Angka beban yang bergerak halus (simulasi telemetri). */
 function useLiveLoad(seed: number, base: number) {
@@ -133,7 +134,7 @@ export function InfoPanel() {
   const selected = useStudio((s) => s.selected)
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !studio.get().settingsOpen && studio.set({ selected: null })
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !studio.get().settingsOpen && !pm.get().open && studio.set({ selected: null })
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
