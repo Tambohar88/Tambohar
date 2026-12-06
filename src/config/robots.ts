@@ -120,11 +120,13 @@ export const robotSelectId = (id: RobotId) => `robot-${id}`
  * Titik kerja berada di lorong depan kursi baris selatan Workspace (z -1,6) dan sisi depan Main AI Control Desk.
  * Koridor utama z [-1, 1,5] selalu kosong (WALKWAYS di layout.ts).
  */
-export const WORK_SPOTS: Record<RobotId, { x: number; z: number; yaw: number; lane: number; desk: string }> = {
-  lumi: { x: -7.95, z: -1.6, yaw: Math.PI, lane: 0.35, desk: 'WS-01 · Neural Lab' },
-  pixi: { x: -6.0, z: -1.55, yaw: Math.PI, lane: 0.0, desk: 'WS-02 · Vision' },
-  orbit: { x: -4.05, z: -1.6, yaw: Math.PI, lane: 0.7, desk: 'WS-03 · Data Core' },
-  nexo: { x: -1.0, z: -1.45, yaw: Math.PI, lane: -0.45, desk: 'Main AI Control Desk' },
+export const WORK_SPOTS: Record<RobotId, { x: number; z: number; yaw: number; lane: number; desk: string; seat?: number; side?: number }> = {
+  // seat = tinggi permukaan dudukan kursi (robot duduk); side = geser ke samping kursi sebelum masuk (tidak menembus sandaran)
+  lumi: { x: -7.99, z: -2.4, yaw: Math.PI, lane: 0.35, desk: 'WS-01 · Neural Lab', seat: 0.545, side: 0.62 },
+  pixi: { x: -5.96, z: -2.4, yaw: Math.PI, lane: 0.0, desk: 'WS-02 · Vision', seat: 0.545, side: 0.62 },
+  orbit: { x: -4.09, z: -2.4, yaw: Math.PI, lane: 0.7, desk: 'WS-03 · Data Core', seat: 0.545, side: 0.62 },
+  nexo: { x: 0, z: -2.36, yaw: Math.PI, lane: -0.45, desk: 'Main AI Control Desk', seat: 0.6, side: 0.72 },
+  // VOLT robot beroda kecil: tidak duduk, parkir di samping meja kendali
   volt: { x: 1.0, z: -1.45, yaw: Math.PI, lane: 1.05, desk: 'Main AI Control Desk' },
 }
 export const TRAVEL_SPEED: Record<RobotId, number> = { nexo: 0.9, pixi: 1.2, volt: 1.8, lumi: 1.1, orbit: 1.0 }

@@ -1,7 +1,8 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
+import { ROBOT_LAYOUT, ROBOTS, robotSelectId, WORK_SPOTS } from '../../config/robots'
+import { TRAVEL } from './travel'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, additive, blink, glow } from './common'
 
@@ -50,7 +51,8 @@ export function Orbit() {
     const selected = studio.get().selected === ID
     const s = st.current
     s.spin = THREE.MathUtils.damp(s.spin, react > 0 ? 7 : 1, 3, dt)
-    if (float.current) float.current.position.y = HOVER + Math.sin(t * 1.2) * 0.04
+    // duduk di kursi WS-03: cincin bertumpu di dudukan
+    if (float.current) float.current.position.y = THREE.MathUtils.lerp(HOVER + Math.sin(t * 1.2) * 0.04, (WORK_SPOTS.orbit.seat ?? 0) + 0.37, TRAVEL.orbit.sit)
     if (outer.current) {
       outer.current.rotation.y += dt * 0.5 * s.spin
       outer.current.rotation.x = 0.35 + Math.sin(t * 0.5) * 0.12

@@ -5,12 +5,13 @@ import { robotSelectId, TRAVEL_SPEED, WORK_SPOTS, type RobotId } from '../../con
 import { ROBOT_LIVE, useRobotWork } from './common'
 
 /** status perjalanan tiap robot – dibaca animasi robot (berhenti patroli/berputar saat pergi) */
-export const TRAVEL: Record<RobotId, { away: boolean; moving: boolean; speed: number; atDesk: boolean }> = {
-  nexo: { away: false, moving: false, speed: 0, atDesk: false },
-  pixi: { away: false, moving: false, speed: 0, atDesk: false },
-  volt: { away: false, moving: false, speed: 0, atDesk: false },
-  lumi: { away: false, moving: false, speed: 0, atDesk: false },
-  orbit: { away: false, moving: false, speed: 0, atDesk: false },
+/** sit: 0 = berdiri/melayang biasa … 1 = duduk di kursi meja kerja */
+export const TRAVEL: Record<RobotId, { away: boolean; moving: boolean; speed: number; atDesk: boolean; sit: number }> = {
+  nexo: { away: false, moving: false, speed: 0, atDesk: false, sit: 0 },
+  pixi: { away: false, moving: false, speed: 0, atDesk: false, sit: 0 },
+  volt: { away: false, moving: false, speed: 0, atDesk: false, sit: 0 },
+  lumi: { away: false, moving: false, speed: 0, atDesk: false, sit: 0 },
+  orbit: { away: false, moving: false, speed: 0, atDesk: false, sit: 0 },
 }
 
 const V2 = THREE.Vector2
@@ -47,10 +48,18 @@ export function Commute({ id, children }: { id: RobotId; children: ReactNode }) 
       }
       st.goal = goal
       const tgt = goal === 'desk' ? new V2(spot.x, spot.z) : st.home.clone()
-      st.route = [new V2(st.cur.x, spot.lane), new V2(tgt.x, spot.lane), tgt]
+      const sx = spot.side ?? 0
+      // ke kursi: lewat samping kursi lalu bergeser masuk; pulang: keluar ke samping dulu
+      st.route = goal === 'desk'
+        ? (sx ? [new V2(st.cur.x, spot.lane), new V2(tgt.x + sx, spot.lane), new V2(tgt.x + sx, tgt.y), tgt] : [new V2(st.cur.x, spot.lane), new V2(tgt.x, spot.lane), tgt])
+        : (sx && st.cur.distanceTo(new V2(spot.x, spot.z)) < 0.05 ? [new V2(st.cur.x + sx, st.cur.y), new V2(st.cur.x + sx, spot.lane), new V2(tgt.x, spot.lane), tgt] : [new V2(st.cur.x, spot.lane), new V2(tgt.x, spot.lane), tgt])
     }
+    // duduk saat tiba di kursi; berdiri dulu sebelum pergi
+    const seated = st.away && st.goal === 'desk' && !st.route.length && !!spot.seat
+    T.sit += ((seated ? 1 : 0) - T.sit) * (1 - Math.exp(-4 * dt))
+    if (T.sit < 0.002) T.sit = 0
     let moving = false
-    if (st.away && st.route.length) {
+    if (st.away && st.route.length && !(st.goal === 'home' && T.sit > 0.05)) {
       let step = TRAVEL_SPEED[id] * dt * DEV_K()
       while (step > 0 && st.route.length) {
         const to = st.route[0]
@@ -98,7 +107,7 @@ export function Commute({ id, children }: { id: RobotId; children: ReactNode }) 
       }
     }
     const live = ROBOT_LIVE[sid]
-    if (live && st.away) live.status = T.atDesk ? `Bekerja di ${spot.desk}` : st.goal === 'desk' ? `Menuju ${spot.desk}` : 'Kembali ke area robot'
+    if (live && st.away) live.status = T.atDesk ? (spot.seat ? `Duduk bekerja di ${spot.desk}` : `Bekerja di ${spot.desk}`) : st.goal === 'desk' ? `Menuju ${spot.desk}` : 'Kembali ke area robot'
   })
   return (
     <group ref={outer} name={sid + '-commute'}>

@@ -29,11 +29,21 @@ const line = (g: G, pts: [number, number][], w = W, col = INKC) => { g.beginPath
 const arm = (g: G, sx: number, sy: number, a: number, len: number, col: string, wdt: number) => {
   g.save(); g.translate(sx, sy); g.rotate(a);
   rr(g, -wdt / 2, -10, wdt, len, wdt / 2); fillInk(g, col);
+  g.fillStyle = "rgba(0,0,0,0.2)"; g.fillRect(-wdt / 2 + 4, len - 22, wdt - 8, 10);
+  g.fillStyle = "rgba(255,255,255,0.15)"; g.fillRect(-wdt / 2 + 6, 4, 6, len - 40);
   // sarung tangan
   circle(g, 0, len + 6, wdt * 0.62, "#ffffff");
   line(g, [[-wdt * 0.25, len + 2], [-wdt * 0.25, len + 16]], 5);
   line(g, [[wdt * 0.12, len + 2], [wdt * 0.12, len + 17]], 5);
   g.restore();
+};
+
+/** sepatu: badan bulat, sol gelap, tali & kilap */
+const shoe = (g: G, x: number, y: number, s: number, col: string) => {
+  g.beginPath(); g.moveTo(x - 36, y - 4); g.quadraticCurveTo(x - 38, y - 34, x - 6, y - 36); g.quadraticCurveTo(x + 30 + s * 6, y - 34, x + 40, y - 12); g.quadraticCurveTo(x + 42, y - 2, x + 30, y - 2); g.closePath(); fillInk(g, col, 7);
+  rr(g, x - 38, y - 10, 82, 12, 6); fillInk(g, "#2a1d1a", 6);
+  line(g, [[x - 14, y - 30], [x + 2, y - 24]], 4, "#f4efe6"); line(g, [[x - 10, y - 22], [x + 6, y - 17]], 4, "#f4efe6");
+  g.save(); g.globalAlpha = 0.35; g.beginPath(); g.ellipse(x + 18, y - 24, 9, 4, -0.3, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill(); g.restore();
 };
 
 const blangkon = (g: G, cx: number, top: number, r: number) => {
@@ -108,9 +118,13 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   for (const s of [-1, 1]) {
     const lift = walking ? Math.max(0, Math.sin(ph * Math.PI * 2 * 1 + (s > 0 ? Math.PI : 0))) * 34 : 0;
     const lx = cx + s * tw * 0.24;
-    if (sitting) { rr(g, lx - 27, hip - 10, 54, 70, 12); fillInk(g, L.pants); ell(g, lx + s * 6, hip + 70, 36, 18, L.shoes); continue; }
-    rr(g, lx - 27, hip - 10, 54, legH - 12 - lift + bob, 12); fillInk(g, L.pants);
-    ell(g, lx + s * 6, sole - 12 - lift, 38, 18, L.shoes);
+    if (sitting) { rr(g, lx - 27, hip - 10, 54, 70, 12); fillInk(g, L.pants); shoe(g, lx + s * 8, hip + 84, s, L.shoes); continue; }
+    const lh = legH - 12 - lift + bob;
+    rr(g, lx - 27, hip - 10, 54, lh, 12); fillInk(g, L.pants);
+    // lipatan celana + manset
+    line(g, [[lx + s * 6, hip + 20], [lx + s * 6, hip - 10 + lh - 26]], 3, "rgba(36,23,38,0.35)");
+    g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(lx - 23, hip - 10 + lh - 20, 46, 8);
+    shoe(g, lx + s * 8, sole - lift, s, L.shoes);
   }
   // lengan belakang badan (posisi diam / jalan)
   const aw = kid ? 44 : 50, aLen = kid ? 160 : 205;
@@ -121,6 +135,16 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   if (sitting) { aL = -0.3; aR = 0.3; }
   // badan
   rr(g, cx - tw / 2, tTop, tw, torsoH, 34); fillInk(g, L.jacket);
+  // volume: sisi kanan lebih gelap, kilap kiri
+  g.save(); rr(g, cx - tw / 2, tTop, tw, torsoH, 34); g.clip();
+  g.fillStyle = "rgba(20,10,30,0.16)"; g.fillRect(cx + tw * 0.28, tTop, tw * 0.3, torsoH);
+  g.fillStyle = "rgba(255,255,255,0.13)"; g.fillRect(cx - tw * 0.44, tTop + 20, tw * 0.1, torsoH - 60);
+  g.restore();
+  rr(g, cx - tw / 2, tTop, tw, torsoH, 34); g.lineWidth = W; g.strokeStyle = INKC; g.stroke();
+  // kerah (terlihat bila tanpa syal)
+  if (!L.scarf) for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(cx, tTop + 4); g.lineTo(cx + s2 * 52, tTop + 2); g.lineTo(cx + s2 * 26, tTop + 58); g.closePath(); fillInk(g, "#f4f1ea", 6); }
+  // saku samping
+  for (const s2 of [-1, 1]) line(g, [[cx + s2 * tw * 0.18 - 22, hip - 80], [cx + s2 * tw * 0.18 + 22, hip - 80]], 5, "rgba(36,23,38,0.55)");
   if (L.coat) { line(g, [[cx, tTop + 30], [cx, hip - 10]], 6); }
   // kancing
   if (!L.coat) for (let i = 0; i < 4; i++) circle(g, cx + tw * 0.16, tTop + 95 + i * 45 * (torsoH / 280), 8, "#f0b43a", 4);
@@ -154,6 +178,7 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   // telinga
   for (const s of [-1, 1]) circle(g, cx + s * headR * 0.98, hcy + headR * 0.12, headR * 0.17, skin, 7);
   circle(g, cx, hcy, headR, skin);
+  g.save(); g.globalAlpha = 0.18; g.beginPath(); g.ellipse(cx + headR * 0.45, hcy + headR * 0.35, headR * 0.35, headR * 0.5, -0.4, 0, Math.PI * 2); g.fillStyle = "#c98a6a"; g.fill(); g.restore();
   if (L.head === "hair") {
     g.beginPath(); g.arc(cx, hcy, headR, Math.PI * 1.02, Math.PI * 1.98); g.quadraticCurveTo(cx + headR * 0.4, hcy - headR * 0.35, cx, hcy - headR * 0.42); g.quadraticCurveTo(cx - headR * 0.5, hcy - headR * 0.35, cx - headR, hcy - headR * 0.05); fillInk(g, L.hair ?? "#2a1a12");
   } else blangkon(g, cx, hcy - headR * 1.02, headR);

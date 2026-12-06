@@ -24,7 +24,7 @@ import { normalizeResult } from './research/validate'
 import { researchToText } from './research/toText'
 import type { AudioSettings, ProductionJob, VideoPlan, VoSegment } from './production/types'
 import { normalizeProdResult, resultSummary, sanitizeSettings } from './production/build'
-import { autoK3d, sanitizeK3d } from './production/kartun'
+import { autoK3d, resolveWorld, sanitizeK3d } from './production/kartun'
 import { deleteAsset } from './production/media'
 import { isSocialProject, social, socialOf } from './social/catalog'
 import { buildSocialPrompt, contentFromPack, packToText, parsePack, postHash, SECTION_LABEL as SOCIAL_LABEL } from './social/pack'
@@ -1130,5 +1130,6 @@ function videoForJob(plan: VideoPlan) {
   const settings = sanitizeSettings(plan.settings)
   if (settings.style !== 'kartun3d') return { settings, scenes: plan.scenes.map(({ k3d: _k, ...s }) => s) }
   const inc = plan.scenes.filter((s) => s.include)
-  return { settings, scenes: plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, settings.kartun!.world) })) }
+  const world = resolveWorld(settings.kartun!.world, inc)
+  return { settings: { ...settings, kartun: { ...settings.kartun!, world } }, scenes: plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, world) })) }
 }

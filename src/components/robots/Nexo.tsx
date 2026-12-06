@@ -5,6 +5,7 @@ import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, blink, glow, rounded } from './common'
 import { TRAVEL } from './travel'
+import { WORK_SPOTS } from '../../config/robots'
 
 const DEF = ROBOTS.find((r) => r.id === 'nexo')!
 const ID = robotSelectId('nexo')
@@ -94,24 +95,28 @@ export function Nexo() {
     const gait = away ? (TRAVEL.nexo.moving ? 1 : 0) : s.speedK
     s.phase += dt * 7.5 * Math.max(s.speedK, gait)
     const sw = Math.sin(s.phase) * 0.55 * Math.max(s.speedK, gait)
-    if (legL.current) legL.current.rotation.x = sw
-    if (legR.current) legR.current.rotation.x = -sw
+    // duduk di kursi meja kerja: badan turun ke dudukan, kaki ke depan, tangan mengetik
+    const sit = TRAVEL.nexo.sit
+    const seatLift = ((WORK_SPOTS.nexo.seat ?? 0) - 0.25) * sit
+    if (legL.current) legL.current.rotation.x = THREE.MathUtils.lerp(sw, -1.45, sit)
+    if (legR.current) legR.current.rotation.x = THREE.MathUtils.lerp(-sw, -1.45, sit)
     if (body.current) {
-      body.current.position.y = Math.abs(Math.cos(s.phase)) * 0.018 * s.speedK + Math.sin(t * 2) * 0.004 + react * Math.abs(Math.sin(t * 9)) * 0.06
+      body.current.position.y = seatLift + Math.abs(Math.cos(s.phase)) * 0.018 * s.speedK + Math.sin(t * 2) * 0.004 + react * Math.abs(Math.sin(t * 9)) * 0.06
       body.current.rotation.z = Math.sin(s.phase) * 0.04 * s.speedK
     }
     // lengan: ayun saat jalan, melambai saat bereaksi
-    if (armL.current) armL.current.rotation.x = -sw * 0.8 + Math.sin(t * 1.6) * 0.04
+    const typeL = -1.25 + Math.sin(t * 15) * 0.09, typeR = -1.25 + Math.sin(t * 15 + 1.7) * 0.09
+    if (armL.current) armL.current.rotation.x = THREE.MathUtils.lerp(-sw * 0.8 + Math.sin(t * 1.6) * 0.04, typeL, sit)
     if (armR.current) {
       const wave = react > 0 ? 1 : 0
-      armR.current.rotation.x = THREE.MathUtils.lerp(sw * 0.8, -0.2, wave)
+      armR.current.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(sw * 0.8, typeR, sit), -0.2, wave)
       armR.current.rotation.z = THREE.MathUtils.lerp(-0.06, 2.5 + Math.sin(t * 14) * 0.35, wave)
     }
     // ---- kepala: angguk saat berhenti, menoleh pelan ----
     if (head.current) {
       const stopK = 1 - s.speedK
       const nod = stopK * (Math.sin(t * 5) > 0.3 ? Math.sin(t * 10) * 0.18 : 0)
-      head.current.rotation.x = nod + react * 0.15
+      head.current.rotation.x = nod * (1 - sit) + react * 0.15 + sit * 0.18
       head.current.rotation.y = stopK * Math.sin(t * 0.9) * 0.45 * (selected ? 0.2 : 1)
       head.current.rotation.z = react * Math.sin(t * 6) * 0.12
     }

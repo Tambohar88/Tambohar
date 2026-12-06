@@ -89,6 +89,11 @@ export const ship = (root: THREE.Group, p: V3, ry = 0, hull = "#6c7480", s = 1) 
   g.add(mesh(C(0.09, 0.12, 9), "#5a5f68", [6, 7, 0]));
   g.add(mesh(B(0.08, 0.08, 4), "#5a5f68", [6, 9.5, 0]));
   g.add(mesh(B(4, 0.6, 0.3), "#b54a3a", [-8, 3.4, 2.5]));
+  for (let i = 0; i < 9; i++) g.add(mesh(C(0.22, 0.22, 0.08, 12), "#2b3442", [-9 + i * 2.2, 1.7, 2.52], { rot: [Math.PI / 2, 0, 0] }));
+  for (let i = 0; i < 11; i++) g.add(mesh(B(0.06, 0.6, 0.06), "#e8eaee", [-10 + i * 2, 3.2, 2.45]));
+  g.add(mesh(B(21, 0.06, 0.06), "#e8eaee", [0, 3.5, 2.45]));
+  g.add(mesh(B(1.0, 0.1, 4.2), "#b23a3a", [0, 0.12, 0])); // garis air
+  for (const x of [-5.5, -0.5]) g.add(mesh(C(0.35, 0.35, 2.2, 12), "#f08a2c", [x, 3.6, 2.2], { rot: [0, 0, Math.PI / 2] }));
   root.add(at(g, p, ry, s)); return g;
 };
 /** pesawat baling-baling bermain ski */
@@ -165,11 +170,15 @@ export const palm = (root: THREE.Group, p: V3, s = 1) => {
 };
 
 // ---------------- Kota ----------------
+const shopTex = (() => ctex(128, 48, (g) => { g.fillStyle = "#3a3f48"; g.fillRect(0, 0, 128, 48); g.fillStyle = "#a9d2ef"; g.fillRect(8, 14, 50, 30); g.fillRect(70, 14, 50, 30); g.fillStyle = "#e2453c"; g.fillRect(0, 0, 128, 10); }))();
 export const building = (root: THREE.Group, p: V3, w = 8, d = 8, h = 20, col = "#c9b49a", seed = 1) => {
   const q = rng(seed);
   const tex = ctex(128, 256, (g) => { g.fillStyle = col; g.fillRect(0, 0, 128, 256); for (let y = 10; y < 250; y += 22) for (let x = 10; x < 120; x += 26) { g.fillStyle = q() > 0.75 ? "#ffe39a" : "#3d5a7a"; g.fillRect(x, y, 16, 13); } }, [Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 12))]);
   root.add(mesh(B(w, h, d), "#ffffff", [p[0], h / 2, p[2]], { map: tex }));
   root.add(mesh(B(w + 0.4, 0.4, d + 0.4), "#5a5f68", [p[0], h + 0.2, p[2]]));
+  for (let y = 3.2; y < h - 1; y += 6) root.add(mesh(B(w + 0.25, 0.22, d + 0.25), "#e8e2d6", [p[0], y, p[2]]));
+  root.add(mesh(B(w + 0.1, 3, d + 0.1), "#3a3f48", [p[0], 1.5, p[2]], { map: shopTex }));
+  if (q() > 0.4) { root.add(mesh(B(w * 0.3, 1.2, d * 0.3), "#9aa0a6", [p[0] - w * 0.15, h + 1, p[2]])); root.add(mesh(C(0.5, 0.5, 1.4, 12), "#b8bec6", [p[0] + w * 0.2, h + 1.1, p[2] + d * 0.1])); }
 };
 export const road = (root: THREE.Group, c: V3, len = 300, w = 9, rx = 0) => {
   const tex = ctex(256, 256, (g) => { g.fillStyle = "#4a4d55"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#f2efe6"; for (let y = 0; y < 256; y += 64) g.fillRect(122, y, 12, 34); }, [1, len / 12]);
@@ -188,4 +197,50 @@ export const bench = (root: THREE.Group, p: V3, ry = 0) => {
   g.add(mesh(B(2.2, 0.12, 0.6), "#a0784a", [0, 0.55, 0]), mesh(B(2.2, 0.5, 0.1), "#a0784a", [0, 0.9, -0.28]));
   for (const x of [-0.9, 0.9]) g.add(mesh(B(0.1, 0.55, 0.5), "#3a3f48", [x, 0.27, 0]));
   root.add(at(g, p, ry)); return g;
+};
+
+// ---------------- bangunan detail (jendela berbingkai, pintu, atap bertepi, cerobong) ----------------
+/** rumah/pondok rapi: dinding, list atap, jendela berbingkai + kaca, pintu berkusen + anak tangga, cerobong */
+export const home = (root: THREE.Group, p: V3, wall = "#efe2c6", roof = "#b5533c", w = 8, d = 6, h = 3.2, ry = 0, opt: { snow?: boolean; chimney?: boolean; lit?: boolean } = {}) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(w, h, d), wall, [0, h / 2, 0]));
+  g.add(mesh(B(w + 0.2, 0.35, d + 0.2), "#8a8f96", [0, 0.17, 0]));            // fondasi
+  const rf = new THREE.Shape(); rf.moveTo(-d / 2 - 0.6, 0); rf.lineTo(0, 2.1); rf.lineTo(d / 2 + 0.6, 0); rf.lineTo(-d / 2 - 0.6, 0);
+  const rg = new THREE.ExtrudeGeometry(rf, { depth: w + 0.9, bevelEnabled: false }); rg.translate(0, 0, -(w + 0.9) / 2);
+  g.add(mesh(rg, roof, [0, h, 0], { rot: [0, Math.PI / 2, 0] }));
+  const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(0, 1.95); tri.lineTo(d / 2, 0);
+  for (const s of [-1, 1]) g.add(mesh(new THREE.ShapeGeometry(tri), wall, [s * (w / 2 + 0.01), h, 0], { rot: [0, s * Math.PI / 2, 0] }));
+  if (opt.snow) { const sn = new THREE.ExtrudeGeometry(rf, { depth: w + 1, bevelEnabled: false }); sn.translate(0, 0, -(w + 1) / 2); g.add(mesh(sn, "#f6f9fc", [0, h + 0.18, 0], { rot: [0, Math.PI / 2, 0], scale: [1, 0.35, 1] })); }
+  const glass = opt.lit ? "#ffd98a" : "#9bc6e0";
+  const win = (x: number) => {
+    g.add(mesh(B(1.3, 1.15, 0.12), "#ffffff", [x, h * 0.58, d / 2 + 0.04]));
+    g.add(mesh(B(1.08, 0.93, 0.1), glass, [x, h * 0.58, d / 2 + 0.07]));
+    g.add(mesh(B(0.07, 0.93, 0.13), "#ffffff", [x, h * 0.58, d / 2 + 0.08]));
+    g.add(mesh(B(1.08, 0.07, 0.13), "#ffffff", [x, h * 0.58, d / 2 + 0.08]));
+    g.add(mesh(B(1.45, 0.1, 0.3), "#ffffff", [x, h * 0.58 - 0.62, d / 2 + 0.12]));
+  };
+  for (const x of w > 6 ? [-w * 0.3, w * 0.3] : [-w * 0.28]) win(x);
+  g.add(mesh(B(1.35, 2.25, 0.12), "#ffffff", [w > 6 ? 0 : w * 0.18, 1.12 + 0.35, d / 2 + 0.04]));
+  g.add(mesh(B(1.12, 2.05, 0.12), "#7b4b33", [w > 6 ? 0 : w * 0.18, 1.05 + 0.35, d / 2 + 0.07]));
+  g.add(mesh(S(0.06, 1), "#e8c45a", [(w > 6 ? 0 : w * 0.18) + 0.38, 1.35, d / 2 + 0.16]));
+  g.add(mesh(B(1.7, 0.2, 0.7), "#9aa0a6", [w > 6 ? 0 : w * 0.18, 0.1, d / 2 + 0.35]));
+  if (opt.chimney !== false) g.add(mesh(B(0.6, 1.6, 0.6), "#8c5a44", [w * 0.28, h + 1.4, -d * 0.18]));
+  root.add(at(g, p, ry)); return g;
+};
+/** tiang lampu jalan dengan kepala lampu */
+export const streetLamp = (root: THREE.Group, p: V3, h = 4.2) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.08, 0.12, h), "#3a3f48", [0, h / 2, 0]));
+  g.add(mesh(B(0.9, 0.08, 0.08), "#3a3f48", [0.4, h, 0]));
+  g.add(mesh(B(0.42, 0.18, 0.3), "#3a3f48", [0.8, h - 0.05, 0]));
+  const bulb = new THREE.Mesh(B(0.32, 0.06, 0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.7, 1.8) }));
+  bulb.position.set(0.8, h - 0.16, 0); g.add(bulb);
+  root.add(at(g, p)); return g;
+};
+/** untaian lampu antartiang (kesan hangat di markas) */
+export const lightString = (root: THREE.Group, a: V3, b: V3, n = 9, sag = 0.6) => {
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t - sag * Math.sin(Math.PI * t);
+    const m = new THREE.Mesh(S(0.09, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.2) })); m.position.set(x, y, z); root.add(m);
+  }
 };

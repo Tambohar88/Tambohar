@@ -5,6 +5,7 @@ import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, additive, blink, glow } from './common'
 import { TRAVEL } from './travel'
+import { WORK_SPOTS } from '../../config/robots'
 
 const DEF = ROBOTS.find((r) => r.id === 'pixi')!
 const ID = robotSelectId('pixi')
@@ -60,8 +61,10 @@ export function Pixi() {
     g.position.set(center[0] + Math.cos(s.a) * radius, 0, center[1] + Math.sin(s.a) * radius)
     g.rotation.y = away ? 0 : -s.a // menghadap arah gerak (tangen); saat ke meja kerja mengikuti arah jalan
     if (float.current) {
-      float.current.position.y = height + Math.sin(t * 2.2) * 0.05 + react * 0.12
-      float.current.rotation.z = -0.22 * (speed / 0.5) * (TRAVEL.pixi.away ? 0 : 1) + Math.sin(t * 1.3) * 0.04 // banking ke dalam lingkaran
+      // duduk di kursi WS-02: bola turun ke dudukan
+      const sit = TRAVEL.pixi.sit
+      float.current.position.y = THREE.MathUtils.lerp(height + Math.sin(t * 2.2) * 0.05, (WORK_SPOTS.pixi.seat ?? 0) + R + 0.035, sit) + react * 0.12
+      float.current.rotation.z = (-0.22 * (speed / 0.5) * (TRAVEL.pixi.away ? 0 : 1) + Math.sin(t * 1.3) * 0.04) * (1 - sit) // banking ke dalam lingkaran
       // salto saat bereaksi
       s.flip = react > 0 ? (1 - react) * Math.PI * 2 : 0
       float.current.rotation.x = s.flip

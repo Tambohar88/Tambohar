@@ -10,8 +10,8 @@ import type { DeptId, Project, ResultDoc, Task } from '../types'
 import { useAudioSettings, VoiceControls } from './AudioStudio'
 import { PlanPreview } from './PlanPreview'
 import { JobPanel, RenderHow } from './ProdShared'
-import { ACTS, autoK3d, CAMS, MOODS, PLACES, ROLES, sanitizeKartun, TAG_COLORS, WORLDS } from '../production/kartun'
-import type { CastMember, K3dScene, World } from '../production/kartun'
+import { ACTS, autoK3d, CAMS, MOODS, PLACES, resolveWorld, ROLES, sanitizeKartun, TAG_COLORS, WORLD_PICKS, WORLDS } from '../production/kartun'
+import type { CastMember, K3dScene } from '../production/kartun'
 
 /** pengaturan adegan Kartun 3D: lokasi, kamera, cahaya, tokoh, label */
 function K3dEditor({ k, auto, onChange, locked }: { k: K3dScene; auto: boolean; onChange: (k: K3dScene | undefined) => void; locked: boolean }) {
@@ -248,6 +248,7 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
   const withMedia = plan.scenes.filter((s) => s.include && s.media).length
   const kartun = plan.settings.style === 'kartun3d' ? sanitizeKartun(plan.settings.kartun, project.name.toUpperCase()) : null
   const incl = plan.scenes.filter((s) => s.include)
+  const storyWorld = resolveWorld(kartun?.world, incl)
 
   const render = async () => {
     if (err) return notify(err, 'err')
@@ -295,12 +296,13 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
         {kartun && (
           <div className="k3d-set" data-k3d-settings>
             <div className="pm-field">
-              <span>Dunia utama</span>
+              <span>Dunia cerita</span>
               <div className="pm-choices">
-                {WORLDS.map((w) => (
-                  <button key={w.id} className={'pm-choice sm' + (kartun.world === w.id ? ' on' : '')} disabled={locked} onClick={() => set({ kartun: { ...kartun, world: w.id as World } })} data-world={w.id}>{w.label}</button>
+                {WORLD_PICKS.map((w) => (
+                  <button key={w.id} className={'pm-choice sm' + (kartun.world === w.id ? ' on' : '')} disabled={locked} onClick={() => set({ kartun: { ...kartun, world: w.id } })} data-world={w.id}>{w.label}</button>
                 ))}
               </div>
+              {kartun.world === 'otomatis' && <small className="pm-muted" data-world-auto>Terdeteksi dari cerita: <b>{WORLDS.find((w) => w.id === storyWorld)?.label}</b> – lokasi, tokoh & kamera tiap adegan dipilih otomatis.</small>}
             </div>
             <div className="vd-grid">
               <label className="pm-field"><span>Label topik (pita merah)</span><input className="pm-input" value={kartun.topic} maxLength={30} disabled={locked} onChange={(e) => set({ kartun: { ...kartun, topic: e.target.value.toUpperCase() } })} placeholder="MISTERI ANTARTIKA" data-k3d-topic /></label>
@@ -375,7 +377,7 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
 
       <div className="vd-scenes">
         {plan.scenes.map((s, i) => (
-          <SceneRow key={s.key} s={s} n={i + 1} first={i === 0} last={i === plan.scenes.length - 1} info={info.get(s.key)} locked={locked} k3dAuto={kartun ? autoK3d(s, Math.max(0, incl.indexOf(s)), incl.length, kartun.world) : undefined} onChange={(x) => setScene(i, x)} onMove={(d) => move(i, d)} />
+          <SceneRow key={s.key} s={s} n={i + 1} first={i === 0} last={i === plan.scenes.length - 1} info={info.get(s.key)} locked={locked} k3dAuto={kartun ? autoK3d(s, Math.max(0, incl.indexOf(s)), incl.length, storyWorld) : undefined} onChange={(x) => setScene(i, x)} onMove={(d) => move(i, d)} />
         ))}
       </div>
 

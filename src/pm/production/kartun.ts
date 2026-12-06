@@ -13,6 +13,8 @@ export type Act = 'diam' | 'jalan' | 'lambai' | 'kaget' | 'duduk'
 export type Mood = 'netral' | 'senang' | 'tertawa' | 'kaget' | 'serius' | 'cemas' | 'sedih' | 'bingung'
 export type TagColor = 'merah' | 'kuning' | 'hijau' | 'hitam'
 export type World = 'antartika' | 'desa' | 'kota' | 'pantai'
+/** pilihan dunia di pengaturan: 'otomatis' = dipilih dari isi cerita */
+export type WorldPick = World | 'otomatis'
 export interface CastMember { who: Role; mood: Mood; act: Act }
 export interface K3dScene {
   place: PlaceId
@@ -22,8 +24,15 @@ export interface K3dScene {
   tag?: { text: string; color: TagColor } | null
   snow?: boolean
 }
-export interface KartunSettings { world: World; topic: string; hookA: string; hookB: string }
+export interface KartunSettings { world: WorldPick; topic: string; hookA: string; hookB: string }
 
+export const WORLD_PICKS: { id: WorldPick; label: string }[] = [
+  { id: 'otomatis', label: 'Otomatis (sesuai cerita)' },
+  { id: 'antartika', label: 'Antartika' },
+  { id: 'desa', label: 'Desa' },
+  { id: 'kota', label: 'Kota' },
+  { id: 'pantai', label: 'Pantai' },
+]
 export const WORLDS: { id: World; label: string }[] = [
   { id: 'antartika', label: 'Antartika' },
   { id: 'desa', label: 'Desa' },
@@ -104,6 +113,24 @@ const KW_MOOD: [RegExp, Mood][] = [
   [/kaget|mengejutkan|terkejut|aneh|misteri|rahasia/i, 'kaget'], [/lucu|tertawa|konyol/i, 'tertawa'], [/takut|cemas|bahaya|hilang/i, 'cemas'],
   [/sedih|gagal|mati|tewas|tragis/i, 'sedih'], [/rumor|konon|benarkah|\?/i, 'bingung'], [/misi|operasi|resmi|perintah/i, 'serius'], [/berhasil|senang|indah/i, 'senang'],
 ]
+const KW_WORLD: [World, RegExp][] = [
+  ['antartika', /antar?tika|kutub|es\b|salju|beku|penguin|gletser|ekspedisi/gi],
+  ['pantai', /pantai|pulau|ombak|laut|nelayan|pesisir/gi],
+  ['kota', /kota|gedung|jalan raya|mobil|kantor|perusahaan|modern|apartemen/gi],
+  ['desa', /desa|kampung|sawah|petani|hutan|pasar|gunung|candi|situs|kerajaan|raja/gi],
+]
+/** dunia cerita dari seluruh teks adegan (kata kunci terbanyak); bawaan desa */
+export function detectWorld(texts: string[]): World {
+  const all = texts.join(' ')
+  let best: World = 'desa', n = 0
+  for (const [w, rx] of KW_WORLD) {
+    const c = (all.match(rx) || []).length
+    if (c > n) { best = w; n = c }
+  }
+  return best
+}
+export const resolveWorld = (pick: WorldPick | undefined, scenes: { label?: string; narration?: string; onScreen?: string }[]): World =>
+  pick && pick !== 'otomatis' ? pick : detectWorld(scenes.map((s) => [s.label, s.narration, s.onScreen].filter(Boolean).join(' ')))
 const pick = <T,>(rules: [RegExp, T][], text: string, d: T) => rules.find(([rx]) => rx.test(text))?.[1] ?? d
 const WORLD_HOME: Record<World, PlaceId> = { antartika: 'es-basis', desa: 'desa-rumah', kota: 'kota-jalan', pantai: 'pantai' }
 
@@ -111,7 +138,9 @@ const WORLD_HOME: Record<World, PlaceId> = { antartika: 'es-basis', desa: 'desa-
 export function autoK3d(scene: { label?: string; narration?: string; onScreen?: string }, i: number, n: number, world: World): K3dScene {
   const text = [scene.label, scene.narration, scene.onScreen].filter(Boolean).join(' ')
   let place = pick(KW_PLACE, text, WORLD_HOME[world])
-  if (world === 'antartika' && !place.startsWith('es-')) place = WORLD_HOME[world]
+  // lokasi tetap di dunia cerita; pantai & desa boleh saling pinjam (pantai hanya punya 1 lokasi)
+  const pw = PLACES.find((p) => p.id === place)?.world
+  if (pw !== world && !(world === 'pantai' && pw === 'desa') && !(world === 'desa' && pw === 'pantai')) place = WORLD_HOME[world]
   const role = pick(KW_ROLE, text, place.startsWith('es-') ? 'penjelajah' : 'warga')
   const mood = pick(KW_MOOD, text, 'netral')
   const cams: CamId[] = ['lebar', 'sedang', 'dekat', 'orbit', 'geser', 'sedang', 'dekat', 'naik']
@@ -139,5 +168,5 @@ export function sanitizeK3d(k: unknown): K3dScene | undefined {
 export function sanitizeKartun(k: unknown, fallbackTopic = ''): KartunSettings {
   const x = (k ?? {}) as Record<string, unknown>
   const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '')
-  return { world: inList(WORLDS, x.world) ? x.world : 'antartika', topic: s(x.topic, 30) || fallbackTopic.slice(0, 30), hookA: s(x.hookA, 26), hookB: s(x.hookB, 26) }
+  return { world: inList(WORLD_PICKS, x.world) ? x.world : 'otomatis', topic: s(x.topic, 30) || fallbackTopic.slice(0, 30), hookA: s(x.hookA, 26), hookB: s(x.hookB, 26) }
 }

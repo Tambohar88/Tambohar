@@ -1,7 +1,7 @@
 // Pustaka lokasi NEO: setiap lokasi dibangun di petaknya sendiri (jarak 400 m), kamera selalu menghadap -z.
 import * as THREE from "three";
 import { V3, rng, mesh } from "../cartoon/engine";
-import { house, roundTree } from "../cartoon/props3d";
+import { roundTree } from "../cartoon/props3d";
 import * as P from "./props";
 import type { PlaceId } from "./types";
 
@@ -13,12 +13,13 @@ const SNOW = ["#f1f5fa", "#c9d8ea"], ICEHILL = ["#e4edf7", "#d2e0ef", "#eef3f9"]
 const B: Record<PlaceId, Build> = {
   "es-basis": (root, X) => {
     P.patch(root, [X, 0, 0], 199, ...(SNOW as [string, string]), 4); P.ring(root, [X, 0, 0], ICEHILL, 110);
-    house(root, [X - 7, 0, -11], "#6f8a52", "#3f5a34", 8, 5, 3.2, 0.12);
-    house(root, [X + 7.5, 0, -13], "#8a9a62", "#4f6a3c", 7, 5, 3, -0.15);
-    house(root, [X + 1, 0, -26], "#7a8a5a", "#3f5a34", 10, 6, 3.4, 0);
+    P.home(root, [X - 7, 0, -11], "#6f8a52", "#3f5a34", 8, 5, 3.2, 0.12, { snow: true, lit: true, chimney: false });
+    P.home(root, [X + 7.5, 0, -13], "#8a9a62", "#4f6a3c", 7, 5, 3, -0.15, { snow: true, lit: true, chimney: false });
+    P.home(root, [X + 1, 0, -26], "#7a8a5a", "#3f5a34", 10, 6, 3.4, 0, { snow: true, lit: true, chimney: false });
     for (const [x, z, s] of [[-12.5, -5, 1], [11, -6, 0.9], [-3, -18, 1.1]] as const) P.tent(root, [X + x, 0, z], "#c24a2e", s, x * 0.1);
     P.flagpole(root, [X + 3.2, 0, -7], ["#d23b35", "#ffffff", "#2f5fa8"]);
     for (const [x, z] of [[-4, -4], [4.5, -3.5], [-9, -15], [10, -18]] as const) P.lamp(root, [X + x, 0, z]);
+    P.lightString(root, [X - 4, 3.3, -4], [X + 4.5, 3.3, -3.5]); P.lightString(root, [X - 9, 3.3, -15], [X - 4, 3.3, -4]);
     for (const [x, z, s] of [[-2.4, -6.5, 0.9], [-1.5, -6.9, 0.7], [6.3, -9.5, 1]] as const) P.crate(root, [X + x, 0, z], s);
     P.snowcat(root, [X - 14, 0, -20], 0.5);
     const { flag } = P.flagpole(root, [X + 20, 0, -30], ["#e8c45a", "#2f5fa8"], 7);
@@ -62,9 +63,9 @@ const B: Record<PlaceId, Build> = {
   },
   "desa-rumah": (root, X) => {
     P.patch(root, [X, 0, 0], 199, "#a8c97a", "#86a85e", 10); P.ring(root, [X, 0, 0], ["#7fa95c", "#6c9a50", "#8fb86a"], 110);
-    house(root, [X - 7, 0, -10], "#efe2c6", "#b5533c", 7, 5, 3, 0.15);
-    house(root, [X + 7, 0, -12], "#e6d6b8", "#9c4a36", 8, 6, 3.2, -0.1);
-    house(root, [X - 1, 0, -24], "#f1e6cf", "#b5533c", 9, 6, 3.2, 0);
+    P.home(root, [X - 7, 0, -10], "#efe2c6", "#b5533c", 7, 5, 3, 0.15);
+    P.home(root, [X + 7, 0, -12], "#e6d6b8", "#9c4a36", 8, 6, 3.2, -0.1);
+    P.home(root, [X - 1, 0, -24], "#f1e6cf", "#b5533c", 9, 6, 3.2, 0);
     for (const [x, z, s, sd] of [[-14, -6, 1, 1], [13, -4, 0.9, 2], [-4, -14, 0.7, 3], [17, -22, 1.2, 4], [-17, -24, 1.1, 5]] as const) roundTree(root, [X + x, 0, z], s, sd);
     P.palm(root, [X + 3.5, 0, -6], 0.8);
     return { stage: [X, 0, 0], ground: "#a8c97a" };
@@ -72,14 +73,14 @@ const B: Record<PlaceId, Build> = {
   "desa-sawah": (root, X) => {
     P.patch(root, [X, 0, 0], 199, "#9cbf6a", "#7a9e50", 11); P.ring(root, [X, 0, 0], ["#5f8f4a", "#6f9f56", "#4f7f40"], 120, 12, 4, 26, 30);
     P.rice(root, [X, 0, 0], 80, 50);
-    house(root, [X + 12, 0, -40], "#e6d6b8", "#7a5a3a", 5, 4, 2.4, -0.3);
+    P.home(root, [X + 12, 0, -40], "#e6d6b8", "#7a5a3a", 5, 4, 2.4, -0.3);
     for (const [x, z] of [[-16, -45], [20, -48], [-30, -50]] as const) P.palm(root, [X + x, 0, z], 1);
     return { stage: [X, 0, 0], ground: "#9cbf6a" };
   },
   "desa-pasar": (root, X) => {
     P.patch(root, [X, 0, 0], 199, "#d8c39a", "#b9a27a", 12); P.ring(root, [X, 0, 0], ["#7fa95c", "#6c9a50"], 110);
     for (const [x, z, c, r] of [[-5, -5, "#d9453a", 0.3], [0, -7, "#2f7fc2", 0], [5, -5, "#e0b93a", -0.3], [-8, -12, "#7fbf4a", 0.2], [8, -12, "#d9453a", -0.2]] as const) P.stall(root, [X + x, 0, z], c, r);
-    house(root, [X - 4, 0, -22], "#efe2c6", "#b5533c", 10, 6, 3.6, 0); house(root, [X + 10, 0, -24], "#e6d6b8", "#9c4a36", 7, 5, 3, -0.2);
+    P.home(root, [X - 4, 0, -22], "#efe2c6", "#b5533c", 10, 6, 3.6, 0); P.home(root, [X + 10, 0, -24], "#e6d6b8", "#9c4a36", 7, 5, 3, -0.2);
     for (const [x, z] of [[-14, -14], [15, -16]] as const) roundTree(root, [X + x, 0, z], 1, x > 0 ? 2 : 3);
     return { stage: [X, 0, 0], ground: "#d8c39a" };
   },
@@ -94,7 +95,7 @@ const B: Record<PlaceId, Build> = {
     P.road(root, [X, 0, -60], 260, 9, Math.PI / 2 * 0);
     const q = rng(3), cols = ["#c9b49a", "#9fb4c9", "#d9a38a", "#b8c9a0", "#e0d2b8", "#a7a0c4"];
     for (let i = 0; i < 9; i++) { P.building(root, [X - 13 - q() * 3, 0, -8 - i * 13], 9, 10, 10 + q() * 26, cols[i % 6], i); P.building(root, [X + 13 + q() * 3, 0, -8 - i * 13], 9, 10, 10 + q() * 26, cols[(i + 3) % 6], i + 20); }
-    for (let i = 0; i < 5; i++) { P.lamp(root, [X - 5.6, 0, -4 - i * 14], 4.2); P.lamp(root, [X + 5.6, 0, -10 - i * 14], 4.2); }
+    for (let i = 0; i < 5; i++) { P.streetLamp(root, [X - 5.6, 0, -4 - i * 14]); P.streetLamp(root, [X + 5.6, 0, -10 - i * 14]); }
     const cars = [P.car(root, [X - 2.2, 0, -14], "#d9453a", Math.PI / 2), P.car(root, [X + 2.2, 0, -30], "#3f6fb5", -Math.PI / 2), P.car(root, [X - 2.2, 0, -44], "#e0b93a", Math.PI / 2)];
     return { stage: [X, 0, 0], ground: "#b9b6ae", tick: (t) => { cars[0].position.z = -14 - ((t * 5) % 60); cars[1].position.z = -60 + ((t * 4) % 50); cars[2].position.z = -44 - ((t * 6) % 40); } };
   },

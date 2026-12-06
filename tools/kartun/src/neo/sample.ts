@@ -10,8 +10,8 @@ export const SAMPLE: NeoStoryProps = {
     S(7, 11, { place: "es-kapal", cam: "lebar", light: "day", cast: [], tag: { text: "TAHUN 1946", color: "kuning" } }),
     S(11, 14, { place: "es-basis", cam: "sedang", light: "day", cast: [{ who: "pelaut", mood: "serius", act: "diam" }, { who: "pelaut", mood: "netral", act: "diam" }, { who: "perwira", mood: "serius", act: "diam" }] }),
     S(14, 17, { place: "es-basis", cam: "dekat", light: "day", cast: [{ who: "perwira", mood: "cemas", act: "diam" }], tag: { text: "RUMOR", color: "merah" } }),
-    S(17, 20, { place: "es-padang", cam: "orbit", light: "golden", cast: [{ who: "penguin", mood: "netral", act: "jalan" }, { who: "ilmuwan", mood: "bingung", act: "diam" }], tag: { text: "TANAH HIJAU?", color: "hijau" } }),
-    S(20, 24, { place: "kota-jalan", cam: "geser", light: "golden", cast: [{ who: "warga", mood: "senang", act: "jalan" }, { who: "wanita", mood: "tertawa", act: "lambai" }] }),
+    S(17, 20, { place: "kota-jalan", cam: "sedang", light: "day", cast: [{ who: "warga", mood: "senang", act: "diam" }, { who: "anak", mood: "tertawa", act: "lambai" }], tag: { text: "TANAH HIJAU?", color: "hijau" } }),
+    S(20, 24, { place: "desa-rumah", cam: "sedang", light: "golden", cast: [{ who: "wanita", mood: "sedih", act: "diam" }, { who: "warga", mood: "senang", act: "lambai" }] }),
   ],
   cues: [
     { a: 0.3, b: 2.0, text: "Di ujung selatan" }, { a: 2.0, b: 3.9, text: "ada dinding es raksasa." },

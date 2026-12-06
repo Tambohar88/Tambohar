@@ -56,6 +56,21 @@ def _pick(rules, text, default):
     return default
 
 
+KW_WORLD = [('antartika', r'antar?tika|kutub|es\b|salju|beku|penguin|gletser|ekspedisi'), ('pantai', r'pantai|pulau|ombak|laut|nelayan|pesisir'),
+            ('kota', r'kota|gedung|jalan raya|mobil|kantor|perusahaan|modern|apartemen'), ('desa', r'desa|kampung|sawah|petani|hutan|pasar|gunung|candi|situs|kerajaan|raja')]
+PLACE_WORLD = {p: ('antartika' if p.startswith('es-') else 'desa' if p.startswith('desa') else 'kota' if p.startswith('kota') else 'pantai') for p in PLACES}
+
+
+def detect_world(texts):
+    allt = ' '.join(texts)
+    best, n = 'desa', 0
+    for w, rx in KW_WORLD:
+        c = len(re.findall(rx, allt, re.I))
+        if c > n:
+            best, n = w, c
+    return best
+
+
 def world_default(world):
     return {'antartika': 'es-basis', 'desa': 'desa-rumah', 'kota': 'kota-jalan', 'pantai': 'pantai'}.get(world or '', 'es-basis')
 
@@ -64,7 +79,8 @@ def auto_k3d(scene, i, n, world):
     """tebakan otomatis bila adegan belum diatur di aplikasi"""
     text = ' '.join(str(scene.get(k) or '') for k in ('label', 'narration', 'onScreen'))
     place = _pick(KW_PLACE, text, world_default(world))
-    if world == 'antartika' and not place.startswith('es-'):
+    pw = PLACE_WORLD[place]
+    if pw != world and {pw, world} != {'pantai', 'desa'}:
         place = world_default(world)
     role = _pick(KW_ROLE, text, 'penjelajah' if place.startswith('es-') else 'warga')
     mood = _pick(KW_MOOD, text, 'netral')
@@ -160,7 +176,9 @@ def render(job, settings, plan, cues, mix_wav, total, out_mp4, log, vbr):
     jid = re.sub(r'[^\w-]', '_', str(job.get('id') or 'job'))[:60]
     pub = os.path.join(KARTUN, 'public', 'neo', jid)
     os.makedirs(pub, exist_ok=True)
-    world = (settings.get('kartun') or {}).get('world') or 'antartika'
+    world = (settings.get('kartun') or {}).get('world') or 'otomatis'
+    if world not in ('antartika', 'desa', 'kota', 'pantai'):
+        world = detect_world([' '.join(str(p['scene'].get(k) or '') for k in ('label', 'narration', 'onScreen')) for p in plan])
     n = len(plan)
     scenes = []
     for i, p in enumerate(plan):

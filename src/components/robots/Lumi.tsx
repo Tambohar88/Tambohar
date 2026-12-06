@@ -5,6 +5,7 @@ import { ROBOT_LAYOUT, ROBOTS, robotSelectId } from '../../config/robots'
 import { reactionLevel, studio } from '../../state/store'
 import { BlobShadow, RMAT, ROBOT_LIVE, RobotShell, additive, blink, glow, rounded } from './common'
 import { TRAVEL } from './travel'
+import { WORK_SPOTS } from '../../config/robots'
 
 const DEF = ROBOTS.find((r) => r.id === 'lumi')!
 const ID = robotSelectId('lumi')
@@ -50,8 +51,11 @@ export function Lumi() {
     const selected = studio.get().selected === ID
     const s = st.current
     if (float.current) {
-      float.current.position.y = HOVER + Math.sin(t * 1.6) * 0.06 + react * 0.25
-      float.current.rotation.x = Math.sin(t * 1.1) * 0.05
+      // duduk di kursi WS-01: turun ke dudukan, pendorong padam
+      const sit = TRAVEL.lumi.sit
+      float.current.position.y = THREE.MathUtils.lerp(HOVER + Math.sin(t * 1.6) * 0.06, (WORK_SPOTS.lumi.seat ?? 0) + 0.25, sit) + react * 0.25
+      float.current.rotation.x = Math.sin(t * 1.1) * 0.05 * (1 - sit) + sit * 0.12
+      mats.thrust.visible = mats.halo.visible = sit < 0.5
     }
     if (yawG.current) {
       // menoleh pelan; menghadap kamera saat dipilih
