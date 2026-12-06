@@ -740,3 +740,22 @@
 .ov-script span { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffd36b; color: #1c0609; font-weight: 800; font-size: 12px; display: grid; place-items: center; margin-top: 2px; }
 .ov-actions, .ov-file { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ov-file audio { height: 34px; max-width: 100%; }
+
+/* Sutradara Cerita: storyboard untuk disetujui */
+.sb-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(56, 225, 255, 0.35); background: rgba(56, 225, 255, 0.05); }
+.sb-head, .sb-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sb-actions { justify-content: flex-end; }
+.sb-actions > span { margin-right: auto; }
+.sb-meta, .sb-cast, .sb-stats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.sb-stats span { padding: 3px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
+.sb-chip { padding: 2px 9px; border-radius: 999px; background: rgba(255, 211, 107, 0.16); color: #ffd36b; font-size: 12.5px; }
+.sb-report { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 2px; max-height: 220px; overflow: auto; }
+.sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
+.sb-scene { display: flex; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(8, 12, 28, 0.6); }
+.sb-n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #38e1ff; color: #071018; font-weight: 800; display: grid; place-items: center; font-size: 13px; }
+.sb-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sb-nar { margin: 0; font-size: 14px; line-height: 1.45; }
+.sb-vis { margin: 0; font-size: 13px; color: #b9e8ff; }
+.sb-tags { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.sb-tags span { padding: 2px 7px; border-radius: 7px; background: rgba(255, 255, 255, 0.07); }
+.sb-empty { border-style: dashed; }

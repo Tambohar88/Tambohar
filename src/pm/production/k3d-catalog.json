@@ -1,0 +1,158 @@
+{
+  "_doc": "Katalog & aturan Kartun 3D NEO – SATU sumber untuk aplikasi (src/pm/production/kartun.ts) dan renderer (tools/production/kartun.py). Regex dipakai dengan flag i (JS) / re.I (Python).",
+  "places": [
+    { "id": "es-basis", "label": "Markas ekspedisi (pondok, tenda, bendera)", "world": "antartika" },
+    { "id": "es-kapal", "label": "Kapal & pesawat di tepi es", "world": "antartika" },
+    { "id": "es-dinding", "label": "Dinding es raksasa", "world": "antartika" },
+    { "id": "es-padang", "label": "Padang es + penguin", "world": "antartika" },
+    { "id": "es-hijau", "label": "Tanah hijau di balik es", "world": "antartika" },
+    { "id": "desa-rumah", "label": "Rumah-rumah desa", "world": "desa" },
+    { "id": "desa-sawah", "label": "Sawah", "world": "desa" },
+    { "id": "desa-pasar", "label": "Pasar", "world": "desa" },
+    { "id": "desa-hutan", "label": "Hutan", "world": "desa" },
+    { "id": "kota-jalan", "label": "Jalan kota", "world": "kota" },
+    { "id": "kota-gedung", "label": "Gedung tinggi", "world": "kota" },
+    { "id": "kota-taman", "label": "Taman kota", "world": "kota" },
+    { "id": "pantai", "label": "Pantai", "world": "pantai" },
+    { "id": "laut", "label": "Di atas kapal, laut lepas", "world": "umum" },
+    { "id": "pantai-karang", "label": "Pantai berbatu karang", "world": "umum" },
+    { "id": "istana", "label": "Istana / kerajaan (halaman)", "world": "umum" },
+    { "id": "balairung", "label": "Balairung / ruang singgasana / pemerintahan", "world": "umum" },
+    { "id": "menara", "label": "Menara jaga & benteng", "world": "umum" },
+    { "id": "medan-perang", "label": "Medan perang", "world": "umum" },
+    { "id": "pelabuhan", "label": "Pelabuhan & dermaga", "world": "umum" },
+    { "id": "gunung", "label": "Pegunungan", "world": "umum" },
+    { "id": "kota-kuno", "label": "Kota zaman dahulu", "world": "umum" },
+    { "id": "candi", "label": "Candi / bangunan bersejarah", "world": "umum" },
+    { "id": "ruang", "label": "Ruangan dalam rumah", "world": "umum" }
+  ],
+  "cams": [
+    { "id": "lebar", "label": "Lebar (establishing)" },
+    { "id": "sedang", "label": "Sedang (medium)" },
+    { "id": "dekat", "label": "Dekat (close-up)" },
+    { "id": "ekstrim", "label": "Sangat dekat (extreme close-up)" },
+    { "id": "rendah", "label": "Sudut rendah (low-angle)" },
+    { "id": "tinggi", "label": "Sudut tinggi (high-angle)" },
+    { "id": "udara", "label": "Dari udara (aerial)" },
+    { "id": "ikut", "label": "Ikuti dari belakang (tracking)" },
+    { "id": "geser", "label": "Menyamping mengikuti (tracking samping)" },
+    { "id": "dolly-in", "label": "Dolly-in (mendekat)" },
+    { "id": "dolly-out", "label": "Dolly-out (menjauh)" },
+    { "id": "pan", "label": "Pan (menoleh kamera)" },
+    { "id": "tilt", "label": "Tilt (mendongak)" },
+    { "id": "bahu", "label": "Dari balik bahu (over-the-shoulder)" },
+    { "id": "orbit", "label": "Memutar (orbit)" },
+    { "id": "naik", "label": "Naik / reveal" }
+  ],
+  "roles": [
+    { "id": "penjelajah", "label": "Penjelajah (parka kuning)" },
+    { "id": "pelaut", "label": "Pelaut" },
+    { "id": "perwira", "label": "Perwira berkumis" },
+    { "id": "ilmuwan", "label": "Ilmuwan" },
+    { "id": "warga", "label": "Warga pria" },
+    { "id": "wanita", "label": "Wanita berhijab" },
+    { "id": "anak", "label": "Anak" },
+    { "id": "tentara", "label": "Prajurit / tentara" },
+    { "id": "pengawal", "label": "Pengawal / penjaga (helm)" },
+    { "id": "raja", "label": "Raja (mahkota)" },
+    { "id": "ratu", "label": "Ratu / putri" },
+    { "id": "penguin", "label": "Penguin" }
+  ],
+  "acts": [
+    { "id": "diam", "label": "Berdiri (bernapas)" },
+    { "id": "jalan", "label": "Berjalan" },
+    { "id": "lari", "label": "Berlari" },
+    { "id": "bicara", "label": "Berbicara (gerak tangan + bibir)" },
+    { "id": "menoleh", "label": "Menoleh / berbalik" },
+    { "id": "tunjuk", "label": "Menunjuk / melihat ke kejauhan" },
+    { "id": "lambai", "label": "Melambai" },
+    { "id": "kaget", "label": "Kaget (tangan ke atas)" },
+    { "id": "obor", "label": "Membawa obor" },
+    { "id": "serang", "label": "Menyerang (pedang)" },
+    { "id": "berlutut", "label": "Berlutut / bersujud" },
+    { "id": "duduk", "label": "Duduk" }
+  ],
+  "moods": [
+    { "id": "netral", "label": "Netral" }, { "id": "senang", "label": "Senang" }, { "id": "tertawa", "label": "Tertawa" },
+    { "id": "kaget", "label": "Kaget" }, { "id": "serius", "label": "Serius" }, { "id": "cemas", "label": "Cemas" },
+    { "id": "takut", "label": "Takut" }, { "id": "sedih", "label": "Sedih" }, { "id": "marah", "label": "Marah" }, { "id": "bingung", "label": "Bingung" }
+  ],
+  "props": [
+    { "id": "pasukan", "label": "🪖 Pasukan (barisan prajurit)" }, { "id": "obor", "label": "🔥 Obor menyala" }, { "id": "bendera", "label": "🚩 Bendera/panji" },
+    { "id": "tenda", "label": "⛺ Tenda perang" }, { "id": "kapal", "label": "⛵ Kapal layar" }, { "id": "perahu", "label": "🛶 Perahu" },
+    { "id": "batu-orang", "label": "🗿 Orang membatu" }, { "id": "peti", "label": "💰 Peti harta" }, { "id": "kuda", "label": "🐎 Kuda" },
+    { "id": "kuda-putih", "label": "🦄 Kuda putih" }, { "id": "api", "label": "🔥 Api unggun" }
+  ],
+  "fxs": [{ "id": "malam", "label": "Malam 🌙" }, { "id": "kabut", "label": "Kabut 🌫️" }, { "id": "hujan", "label": "Hujan 🌧️" }, { "id": "badai", "label": "Badai ⛈️" }],
+  "trans": [
+    { "id": "potong", "label": "Potong (cut)" }, { "id": "gelap", "label": "Fade gelap (ganti waktu/tempat)" }, { "id": "putih", "label": "Kilat putih (kejutan)" },
+    { "id": "geser", "label": "Whip-pan (aksi cepat)" }, { "id": "larut", "label": "Larut (lembut)" }, { "id": "waktu", "label": "Lompatan waktu" }
+  ],
+  "water": ["pantai", "pantai-karang", "laut", "es-kapal", "pelabuhan"],
+  "worldPlaces": {
+    "antartika": ["es-basis", "es-padang", "es-kapal", "es-dinding", "es-hijau"],
+    "desa": ["desa-rumah", "desa-hutan", "desa-sawah", "desa-pasar"],
+    "kota": ["kota-jalan", "kota-taman", "kota-gedung"],
+    "pantai": ["pantai", "pantai-karang", "laut", "pelabuhan"]
+  },
+  "rules": {
+    "place": [
+      ["balairung|singgasana|ruang tahta|aula|menghadap (sang )?raja|sidang|pemerintahan|dewan|para menteri|patih", "balairung"],
+      ["menara|benteng|tembok kota|penjaga (kerajaan|benteng|gerbang)|gerbang kota", "menara"],
+      ["perang|pertempuran|bertempur|medan laga|menyerbu|serangan|pasukan musuh|berperang", "medan-perang"],
+      ["pelabuhan|dermaga|bandar|berlabuh", "pelabuhan"],
+      ["istana|kerajaan|keraton|\\braja\\b|\\bratu\\b|sultan|pangeran|putri raja", "istana"],
+      ["berlayar|merantau|lautan|tengah laut|di laut|\\bkapal|nakhoda|nahkoda|geladak", "laut"],
+      ["di dalam rumah|kamar|ruangan|di rumahnya|dapur|di rumah", "ruang"],
+      ["gunung|pegunungan|bukit|lereng|puncak|mendaki", "gunung"],
+      ["candi|kuil|situs|reruntuhan|prasasti|bersejarah|makam", "candi"],
+      ["kota tua|kota kuno|ibu kota|alun-alun|kota kerajaan", "kota-kuno"],
+      ["\\bbatu\\b|\\bkarang\\b|tebing|tepi pantai|bersujud|membatu", "pantai-karang"],
+      ["armada|pesawat|bandara|operasi", "es-kapal"],
+      ["dinding|tembok|gunung es|raksasa", "es-dinding"],
+      ["hijau|oasis|danau|dunia lain|tersembunyi|surga", "es-hijau"],
+      ["penguin|padang|salju|kutub|antar?tika", "es-padang"],
+      ["markas|basis|pangkalan|kamp|stasiun|ekspedisi", "es-basis"],
+      ["sawah|padi|petani|ladang", "desa-sawah"],
+      ["pasar|jual|dagang|warung", "desa-pasar"],
+      ["hutan|pohon|rimba", "desa-hutan"],
+      ["desa|kampung|rumah", "desa-rumah"],
+      ["pantai|pulau|ombak", "pantai"],
+      ["gedung|kantor|perusahaan|pencakar", "kota-gedung"],
+      ["taman|park", "kota-taman"],
+      ["kota|jalan raya|mobil|lalu lintas", "kota-jalan"]
+    ],
+    "role": [
+      ["\\braja\\b|sultan|baginda", "raja"], ["\\bratu\\b|permaisuri|\\bputri\\b", "ratu"], ["penjaga|pengawal|prajurit istana", "pengawal"],
+      ["pelaut|angkatan laut|\\bkapal", "pelaut"], ["laksamana|jenderal|komandan|perwira|kapten|panglima", "perwira"], ["ilmuwan|peneliti|profesor|dokter|arkeolog", "ilmuwan"],
+      ["tentara|prajurit|pasukan|militer|laskar|kesatria", "tentara"], ["\\banak\\b|siswa|murid|bocah", "anak"], ["\\bibu\\b|wanita|perempuan|gadis|nenek", "wanita"],
+      ["penguin", "penguin"], ["penjelajah|ekspedisi|pendaki|petualang", "penjelajah"], ["warga|orang|penduduk|petani|pedagang|pemuda", "warga"]
+    ],
+    "mood": [
+      ["marah|murka|geram|mengutuk|kutukan|durhaka", "marah"], ["takut|ketakutan|ngeri|gemetar", "takut"],
+      ["kaget|mengejutkan|terkejut|aneh|misteri|rahasia|tiba-tiba|ternyata", "kaget"], ["lucu|tertawa|konyol", "tertawa"],
+      ["cemas|bahaya|hilang|khawatir|waspada", "cemas"], ["sedih|menangis|gagal|mati|tewas|tragis|duka", "sedih"],
+      ["rumor|konon|benarkah|\\?", "bingung"], ["misi|operasi|resmi|perintah|diam-diam|bersiap", "serius"], ["berhasil|senang|bahagia|gembira|indah|menang", "senang"]
+    ],
+    "act": [
+      ["menyerang|bertempur|bertarung|menebas|berperang|menyerbu", "serang"], ["berlari|\\blari\\b|kabur|melarikan|mengejar", "lari"],
+      ["membawa obor|memegang obor|mengangkat obor", "obor"], ["berlutut|bersujud|berdoa|memohon|bersimpuh", "berlutut"],
+      ["menoleh|mendengar|berbalik|menengok", "menoleh"], ["menunjuk|memandang|menatap|melihat ke|mengamati|mengintai", "tunjuk"],
+      ["berkata|berbicara|bertanya|menjawab|berteriak|berseru|bercerita|menjelaskan|memerintahkan|bersabda|berpesan", "bicara"],
+      ["berjalan|melangkah|bergerak|menyusuri|pergi|merantau|menuju|\\bdatang\\b|\\bpulang\\b|kembali ke", "jalan"], ["melambai|menyapa", "lambai"], ["duduk", "duduk"]
+    ],
+    "prop": [
+      ["pasukan|prajurit|tentara|laskar|bala tentara|barisan", "pasukan"], ["\\bobor", "obor"], ["bendera|panji", "bendera"], ["tenda|perkemahan|kemah", "tenda"],
+      ["\\bkapal|berlayar|merantau|nakhoda|nahkoda", "kapal"], ["perahu|sampan|nelayan|rakit", "perahu"],
+      ["jadi batu|menjadi batu|membatu|batu itu|patung|bersujud", "batu-orang"], ["\\bpeti\\b|harta|\\bemas\\b|perhiasan|jadi kaya|kaya raya", "peti"],
+      ["kuda putih", "kuda-putih"], ["\\bkuda\\b", "kuda"], ["\\bapi\\b|unggun|terbakar|membakar", "api"]
+    ],
+    "fx": [["badai|petir|guntur|topan|halilintar", "badai"], ["hujan|gerimis", "hujan"], ["kabut|berkabut|asap", "kabut"], ["malam|kegelapan|\\bgelap\\b|purnama|tengah malam", "malam"]],
+    "world": [
+      ["antartika", "antar?tika|kutub|es\\b|salju|beku|penguin|gletser|ekspedisi"],
+      ["pantai", "pantai|pulau|ombak|laut|nelayan|pesisir"],
+      ["kota", "kota|gedung|jalan raya|mobil|kantor|perusahaan|modern|apartemen"],
+      ["desa", "desa|kampung|sawah|petani|hutan|pasar|gunung|candi|situs|kerajaan|raja"]
+    ]
+  }
+}

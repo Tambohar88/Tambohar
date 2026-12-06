@@ -18,34 +18,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KARTUN = os.path.normpath(os.path.join(HERE, '..', 'kartun'))
 ENGINE_K3D = 'Kartun 3D NEO (Remotion + three.js, dunia & tokoh orisinal)'
 
-PLACES = ['es-basis', 'es-kapal', 'es-dinding', 'es-padang', 'es-hijau', 'desa-rumah', 'desa-sawah', 'desa-pasar', 'desa-hutan',
-          'kota-jalan', 'kota-gedung', 'kota-taman', 'pantai']
-CAMS = ['lebar', 'sedang', 'dekat', 'udara', 'orbit', 'geser', 'naik']
-ROLES = ['penjelajah', 'pelaut', 'perwira', 'ilmuwan', 'warga', 'wanita', 'anak', 'tentara', 'penguin']
-ACTS = ['diam', 'jalan', 'lambai', 'kaget', 'duduk']
-MOODS = ['netral', 'senang', 'tertawa', 'kaget', 'serius', 'cemas', 'sedih', 'bingung']
+# katalog & aturan bersama aplikasi ↔ renderer (satu sumber): src/pm/production/k3d-catalog.json
+CATALOG_PATH = os.path.normpath(os.path.join(HERE, '..', '..', 'src', 'pm', 'production', 'k3d-catalog.json'))
+with open(CATALOG_PATH, encoding='utf-8') as _f:
+    CAT = json.load(_f)
+_ids = lambda key: [x['id'] for x in CAT[key]]  # noqa: E731
+PLACES, CAMS, ROLES, ACTS, MOODS = _ids('places'), _ids('cams'), _ids('roles'), _ids('acts'), _ids('moods')
+PROPS, FXS, TRANS = _ids('props'), _ids('fxs'), _ids('trans')
 TAGC = ['merah', 'kuning', 'hijau', 'hitam']
-
-KW_PLACE = [
-    (r'kapal|laut|pelabuhan|armada|pesawat|bandara|operasi', 'es-kapal'),
-    (r'dinding|tembok|tebing|gunung es|raksasa', 'es-dinding'),
-    (r'hijau|oasis|danau|dunia lain|tersembunyi|surga', 'es-hijau'),
-    (r'penguin|padang|badai|salju|kutub|antar?tika', 'es-padang'),
-    (r'markas|basis|pangkalan|kamp|stasiun|ekspedisi|tenda', 'es-basis'),
-    (r'sawah|padi|petani|ladang', 'desa-sawah'),
-    (r'pasar|jual|dagang|warung', 'desa-pasar'),
-    (r'hutan|pohon|rimba', 'desa-hutan'),
-    (r'desa|kampung|rumah', 'desa-rumah'),
-    (r'pantai|pulau|ombak', 'pantai'),
-    (r'gedung|kantor|perusahaan|pencakar', 'kota-gedung'),
-    (r'taman|park', 'kota-taman'),
-    (r'kota|jalan|mobil|lalu lintas', 'kota-jalan'),
-]
-KW_ROLE = [(r'pelaut|angkatan laut|kapal', 'pelaut'), (r'laksamana|jenderal|komandan|perwira|kapten', 'perwira'), (r'ilmuwan|peneliti|profesor|dokter', 'ilmuwan'),
-           (r'tentara|prajurit|pasukan|militer', 'tentara'), (r'anak|siswa|murid', 'anak'), (r'ibu|wanita|perempuan|gadis', 'wanita'),
-           (r'penguin', 'penguin'), (r'penjelajah|ekspedisi|pendaki|petualang', 'penjelajah'), (r'warga|orang|penduduk|petani|pedagang', 'warga')]
-KW_MOOD = [(r'kaget|mengejutkan|terkejut|aneh|misteri|rahasia', 'kaget'), (r'lucu|tertawa|konyol', 'tertawa'), (r'takut|cemas|bahaya|hilang', 'cemas'),
-           (r'sedih|gagal|mati|tewas|tragis', 'sedih'), (r'rumor|konon|benarkah|\?', 'bingung'), (r'misi|operasi|resmi|perintah', 'serius'), (r'berhasil|senang|indah', 'senang')]
+WATER = tuple(CAT['water'])
+WORLD_PLACES = CAT['worldPlaces']
+PLACE_WORLD = {x['id']: x['world'] for x in CAT['places']}
+R = CAT['rules']
+KW_PLACE = [(rx, v) for rx, v in R['place']]
+KW_ROLE = [(rx, v) for rx, v in R['role']]
+KW_MOOD = [(rx, v) for rx, v in R['mood']]
+KW_ACT = [(rx, v) for rx, v in R['act']]
+KW_PROP = [(rx, v) for rx, v in R['prop']]
+KW_FX = [(rx, v) for rx, v in R['fx']]
+KW_WORLD = [(w, rx) for w, rx in R['world']]
 TAG = re.compile(r'\b(1[0-9]{3}|20[0-9]{2})\b')
 
 
@@ -56,9 +47,6 @@ def _pick(rules, text, default):
     return default
 
 
-KW_WORLD = [('antartika', r'antar?tika|kutub|es\b|salju|beku|penguin|gletser|ekspedisi'), ('pantai', r'pantai|pulau|ombak|laut|nelayan|pesisir'),
-            ('kota', r'kota|gedung|jalan raya|mobil|kantor|perusahaan|modern|apartemen'), ('desa', r'desa|kampung|sawah|petani|hutan|pasar|gunung|candi|situs|kerajaan|raja')]
-PLACE_WORLD = {p: ('antartika' if p.startswith('es-') else 'desa' if p.startswith('desa') else 'kota' if p.startswith('kota') else 'pantai') for p in PLACES}
 
 
 def detect_world(texts):
@@ -75,24 +63,62 @@ def world_default(world):
     return {'antartika': 'es-basis', 'desa': 'desa-rumah', 'kota': 'kota-jalan', 'pantai': 'pantai'}.get(world or '', 'es-basis')
 
 
+def pick_cam(i, n, act, mood, role, count, props):
+    """kamera sesuai isi adegan (sama dengan pickCam di kartun.ts)"""
+    if i == 0:
+        return 'lebar'
+    if i == n - 1:
+        return 'dolly-out'
+    if 'pasukan' in props and act in ('jalan', 'obor', 'lari'):
+        return 'ikut'
+    if act in ('jalan', 'lari'):
+        return 'geser'
+    if act == 'bicara':
+        return 'bahu' if count >= 2 else 'sedang'
+    if mood in ('kaget', 'takut'):
+        return 'ekstrim' if i % 2 else 'dekat'
+    if act == 'serang' or mood == 'marah' or role == 'raja':
+        return 'rendah'
+    if mood == 'sedih':
+        return 'tinggi' if i % 2 else 'dolly-in'
+    return ['sedang', 'dolly-in', 'orbit', 'pan', 'udara', 'tilt', 'lebar', 'dekat'][i % 8]
+
+
 def auto_k3d(scene, i, n, world):
-    """tebakan otomatis bila adegan belum diatur di aplikasi"""
+    """tebakan otomatis dari isi adegan (sama dengan autoK3d di src/pm/production/kartun.ts)"""
     text = ' '.join(str(scene.get(k) or '') for k in ('label', 'narration', 'onScreen'))
-    place = _pick(KW_PLACE, text, world_default(world))
+    homes = WORLD_PLACES.get(world) or WORLD_PLACES['desa']
+    rot = homes[(i // 2) % len(homes)]  # tanpa petunjuk: latar berganti tiap 2 adegan
+    place = _pick(KW_PLACE, text, rot)
     pw = PLACE_WORLD[place]
-    if pw != world and {pw, world} != {'pantai', 'desa'}:
-        place = world_default(world)
+    if world == 'antartika' and pw == 'umum':
+        place = 'es-kapal' if place in ('laut', 'pelabuhan') else rot
+    elif pw not in (world, 'umum') and {pw, world} != {'pantai', 'desa'}:
+        place = rot
+    props = []
+    for rx, v in KW_PROP:
+        if re.search(rx, text, re.I) and v not in props and not (v == 'kuda' and 'kuda-putih' in props):
+            props.append(v)
+    props = props[:3]
+    if 'kapal' in props and place not in WATER:
+        place = 'es-kapal' if world == 'antartika' else 'pantai'
+    fx = _pick(KW_FX, text, None)
     role = _pick(KW_ROLE, text, 'penjelajah' if place.startswith('es-') else 'warga')
     mood = _pick(KW_MOOD, text, 'netral')
-    cams = ['lebar', 'sedang', 'dekat', 'orbit', 'geser', 'sedang', 'dekat', 'naik']
-    cam = 'lebar' if i == 0 else 'naik' if i == n - 1 else cams[i % len(cams)]
-    count = 1 if cam == 'dekat' else 3 if 'ribu' in text or 'pasukan' in text else 2 if cam in ('sedang', 'orbit') else 1
-    cast = [{'who': role if j == 0 else ('pelaut' if role == 'perwira' else role), 'mood': mood, 'act': 'kaget' if mood == 'kaget' and j == 0 else 'diam'} for j in range(count)]
-    if cam == 'geser':
-        cast = [{'who': role, 'mood': mood, 'act': 'jalan'}]
+    act = _pick(KW_ACT, text, 'diam')
+    if mood == 'kaget' and act == 'diam':
+        act = 'kaget'
+    count = 3 if re.search(r'ribu|pasukan|rombongan', text, re.I) and 'pasukan' not in props else 2 if act == 'bicara' or re.search(r'\bdan\b|bersama|mereka', text, re.I) else 1
+    cam = pick_cam(i, n, act, mood, role, count, props)
+    if cam in ('dekat', 'ekstrim'):
+        count = 1
+    second = 'wanita' if role != 'wanita' else 'warga'
+    cast = [{'who': role if j == 0 else ('pelaut' if role == 'perwira' else second if act == 'bicara' else role), 'mood': mood, 'act': act if j == 0 or act in ('jalan', 'lari', 'serang', 'obor') else 'diam'} for j in range(count)]
     m = TAG.search(text)
     tag = {'text': 'TAHUN ' + m.group(1), 'color': 'kuning'} if m else None
-    return {'place': place, 'cam': cam, 'light': 'golden' if i == n - 1 else 'day', 'cast': cast, 'tag': tag, 'snow': place in ('es-padang', 'es-dinding')}
+    light = 'golden' if i == n - 1 or fx == 'malam' else 'day'
+    return {'place': place, 'cam': cam, 'light': light, 'cast': cast, 'tag': tag,
+            'snow': place in ('es-padang', 'es-dinding'), 'props': props, 'fx': fx, 'trans': 'potong'}
 
 
 def clean_k3d(k, fallback):
@@ -107,7 +133,11 @@ def clean_k3d(k, fallback):
         cast = []
         for c in k['cast'][:5]:
             if isinstance(c, dict) and c.get('who') in ROLES:
-                cast.append({'who': c['who'], 'mood': c.get('mood') if c.get('mood') in MOODS else 'netral', 'act': c.get('act') if c.get('act') in ACTS else 'diam'})
+                m = {'who': c['who'], 'mood': c.get('mood') if c.get('mood') in MOODS else 'netral', 'act': c.get('act') if c.get('act') in ACTS else 'diam'}
+                nm = re.sub(r'\s+', ' ', str(c.get('name') or '')).strip()[:24]
+                if nm:
+                    m['name'] = nm
+                cast.append(m)
         out['cast'] = cast
     t = k.get('tag')
     if isinstance(t, dict) and str(t.get('text') or '').strip():
@@ -115,6 +145,15 @@ def clean_k3d(k, fallback):
     elif 'tag' in k:
         out['tag'] = None
     if 'snow' in k: out['snow'] = bool(k['snow'])
+    # objek & suasana: pilihan aplikasi bila ada, selain itu tebakan dari naskah
+    if isinstance(k.get('props'), list):
+        out['props'] = [x for i, x in enumerate(k['props']) if x in PROPS and x not in k['props'][:i]][:4]
+    if 'fx' in k:
+        out['fx'] = k['fx'] if k.get('fx') in FXS else None
+    if k.get('trans') in TRANS:
+        out['trans'] = k['trans']
+    if 'kapal' in (out.get('props') or []) and out['place'] not in WATER:
+        out['props'] = [x for x in out['props'] if x != 'kapal']
     return out
 
 

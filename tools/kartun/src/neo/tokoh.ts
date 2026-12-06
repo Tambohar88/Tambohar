@@ -3,16 +3,16 @@
 // Digambar di kanvas 600×1000 (telapak di y = 975), sama seperti kartu tokoh engine kartun.
 export const INKC = "#241726";
 
-export type Face = "neutral" | "smile" | "laugh" | "shock" | "stern" | "nervous" | "sad" | "dazed";
-export type Pose = "stand" | "wave" | "shock" | "sit" | "walk";
+export type Face = "neutral" | "smile" | "laugh" | "shock" | "stern" | "nervous" | "sad" | "dazed" | "angry";
+export type Pose = "stand" | "wave" | "shock" | "sit" | "walk" | "run" | "point" | "talk" | "torch" | "sword" | "kneel";
 export interface Look {
   jacket: string; pants: string; shoes: string;
   scarf?: [string, string] | null;
-  head?: "blangkon" | "hijab" | "hair";
+  head?: "blangkon" | "hijab" | "hair" | "crown" | "helmet";
   hijab?: string; hair?: string;
   skin?: string; moustache?: boolean; pocket?: boolean; badge?: boolean; kid?: boolean; coat?: boolean;
 }
-export interface DrawOpts { face: Face; pose: Pose; blink?: boolean; phase?: number; wave?: number; /** bicara: 0 tutup, 1 setengah, 2 lebar */ talk?: number }
+export interface DrawOpts { face: Face; pose: Pose; blink?: boolean; phase?: number; wave?: number; /** bicara: 0 tutup, 1 setengah, 2 lebar */ talk?: number; /** tampak belakang (kamera di belakang tokoh) */ back?: boolean }
 
 type G = CanvasRenderingContext2D;
 const W = 9; // tebal tinta
@@ -85,6 +85,7 @@ const face = (g: G, cx: number, cy: number, r: number, f: Face, blink: boolean, 
     g.beginPath(); g.arc(x + s * (f === "nervous" ? 4 : 0), ey + 2, ir * 0.5, 0, Math.PI * 2); g.fillStyle = "#1a0d0a"; g.fill();
     g.beginPath(); g.arc(x - ir * 0.35, ey - ir * 0.35, ir * 0.25, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill();
     if (f === "stern") line(g, [[x - er * 1.1, ey - er * 1.3 + s * 4 * -1], [x + er * 1.1, ey - er * 1.3 + s * 4]], 7);
+    else if (f === "angry") line(g, [[x - er * 1.2, ey - er * 1.15 - s * 14], [x + er * 1.2, ey - er * 1.15 + s * 14]], 9);
     else if (f === "sad" || f === "nervous") line(g, [[x - er, ey - er * 1.35 - s * 6], [x + er, ey - er * 1.35 + s * 6]], 6);
     else { g.beginPath(); g.arc(x, ey - er * 0.6, er * 1.1, Math.PI * (f === "shock" ? 1.25 : 1.3), Math.PI * (f === "shock" ? 1.75 : 1.7)); g.lineWidth = 6; g.strokeStyle = INKC; g.stroke(); }
   }
@@ -107,6 +108,8 @@ const face = (g: G, cx: number, cy: number, r: number, f: Face, blink: boolean, 
     const a = -Math.PI / 2 + sx * (0.55 + k * 0.32), x0 = cx + Math.cos(a) * r * 1.12, y0 = cy + Math.sin(a) * r * 1.12;
     line(g, [[x0, y0], [x0 + Math.cos(a) * 26, y0 + Math.sin(a) * 26]], 6);
   }
+  if (f === "angry") { g.save(); g.globalAlpha = 0.3; g.fillStyle = "#e23b3b"; for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(cx + s2 * r * 0.58, cy + r * 0.36, r * 0.2, r * 0.12, 0, 0, Math.PI * 2); g.fill(); } g.restore();
+    line(g, [[cx + r * 0.62, cy - r * 0.62], [cx + r * 0.8, cy - r * 0.48]], 6, "#d23b35"); line(g, [[cx + r * 0.8, cy - r * 0.66], [cx + r * 0.64, cy - r * 0.46]], 6, "#d23b35"); }
   // mulut bicara (ikut narasi) – bentuk tetap mengikuti emosi
   if (talk > 0 && f !== "laugh" && f !== "shock") {
     const w = r * (f === "smile" ? 0.22 : f === "sad" || f === "nervous" ? 0.13 : 0.16), h = r * (talk > 1 ? 0.17 : 0.09);
@@ -124,6 +127,7 @@ const face = (g: G, cx: number, cy: number, r: number, f: Face, blink: boolean, 
       g.beginPath(); g.ellipse(cx, my + r * 0.12, r * 0.1, r * 0.06, 0, 0, Math.PI * 2); g.fillStyle = "#e86e78"; g.fill(); break;
     case "shock": ell(g, cx, my + r * 0.04, r * 0.1, r * 0.14, "#7a1e2a", 6); break;
     case "stern": line(g, [[cx - r * 0.14, my], [cx + r * 0.14, my]], 6); break;
+    case "angry": rr(g, cx - r * 0.2, my - r * 0.06, r * 0.4, r * 0.14, 6); fillInk(g, "#ffffff", 6); line(g, [[cx - r * 0.2, my + r * 0.01], [cx + r * 0.2, my + r * 0.01]], 3); break;
     case "nervous": { const p: [number, number][] = []; for (let i = 0; i <= 8; i++) p.push([cx - r * 0.18 + i * r * 0.045, my + Math.sin(i * 1.6) * 4]); line(g, p, 5); break; }
     case "sad": g.beginPath(); g.arc(cx, my + r * 0.12, r * 0.16, 1.2 * Math.PI, 1.8 * Math.PI); g.lineWidth = 6; g.strokeStyle = INKC; g.stroke(); break;
     case "dazed": { const p: [number, number][] = []; for (let i = 0; i <= 8; i++) p.push([cx - r * 0.18 + i * r * 0.045, my + Math.sin(i * 1.3) * 5]); line(g, p, 5); break; }
@@ -136,13 +140,15 @@ const face = (g: G, cx: number, cy: number, r: number, f: Face, blink: boolean, 
 export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   const kid = !!L.kid, skin = L.skin ?? "#ffe6d2";
   const sole = 975, legH = kid ? 150 : 215, torsoH = kid ? 210 : 280, headR = kid ? 150 : 140;
-  const ph = o.phase ?? 0, walking = o.pose === "walk", sitting = o.pose === "sit";
-  const bob = walking ? 8 * Math.abs(Math.sin(ph * Math.PI * 2)) : 0;
+  const ph = o.phase ?? 0, running = o.pose === "run", walking = o.pose === "walk" || running, sitting = o.pose === "sit" || o.pose === "kneel";
+  const bob = walking ? (running ? 16 : 8) * Math.abs(Math.sin(ph * Math.PI * 2)) : 0;
+  g.save();
+  if (running) { g.translate(300, 975); g.rotate(0.13); g.translate(-300, -975); }
   const hip = sitting ? sole - 90 : sole - legH - bob;
   const tTop = hip - torsoH, cx = 300, tw = kid ? 170 : 200;
   // kaki
   for (const s of [-1, 1]) {
-    const lift = walking ? Math.max(0, Math.sin(ph * Math.PI * 2 * 1 + (s > 0 ? Math.PI : 0))) * 34 : 0;
+    const lift = walking ? Math.max(0, Math.sin(ph * Math.PI * 2 * 1 + (s > 0 ? Math.PI : 0))) * (running ? 60 : 34) : 0;
     const lx = cx + s * tw * 0.24;
     if (sitting) { rr(g, lx - 27, hip - 10, 54, 70, 12); fillInk(g, L.pants); shoe(g, lx + s * 8, hip + 84, s, L.shoes); continue; }
     const lh = legH - 12 - lift + bob;
@@ -154,11 +160,16 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   }
   // lengan belakang badan (posisi diam / jalan)
   const aw = kid ? 44 : 50, aLen = kid ? 160 : 205;
-  const swing = walking ? 0.35 * Math.sin(ph * Math.PI * 2) : 0;
+  const swing = walking ? (running ? 0.85 : 0.35) * Math.sin(ph * Math.PI * 2) : 0;
   let aL = 0.12 + swing, aR = -0.12 - swing;
   if (o.pose === "wave") aR = -2.5 + 0.35 * (o.wave ?? 0);
   if (o.pose === "shock") { aL = 2.6; aR = -2.6; }
-  if (sitting) { aL = -0.3; aR = 0.3; }
+  if (o.pose === "point") aR = -1.85;
+  if (o.pose === "talk") { aR = -0.65 - 0.45 * (o.wave ?? 0); aL = 0.3 + 0.15 * (o.wave ?? 0); }
+  if (o.pose === "torch") aR = -2.75;
+  if (o.pose === "sword") { aR = -1.35 - 0.5 * (o.wave ?? 0); aL = 0.5; }
+  if (o.pose === "sit") { aL = -0.3; aR = 0.3; }
+  if (o.pose === "kneel") { aL = -0.9; aR = 0.9; }
   // badan
   rr(g, cx - tw / 2, tTop, tw, torsoH, 34); fillInk(g, L.jacket);
   // volume: sisi kanan lebih gelap, kilap kiri
@@ -192,14 +203,27 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   }
   arm(g, cx - tw / 2 - 2, tTop + 34, aL, aLen, L.jacket, aw);
   arm(g, cx + tw / 2 + 2, tTop + 34, aR, aLen, L.jacket, aw);
+  // benda di tangan kanan: obor / pedang
+  const hx = cx + tw / 2 + 2 - Math.sin(aR) * (aLen + 6), hy = tTop + 34 + Math.cos(aR) * (aLen + 6);
+  if (o.pose === "torch") {
+    line(g, [[hx, hy + 30], [hx + 6, hy - 150]], 16, "#6b4426");
+    g.beginPath(); g.moveTo(hx - 34, hy - 150); g.quadraticCurveTo(hx - 30, hy - 230 - 18 * (o.wave ?? 0), hx + 6, hy - 290); g.quadraticCurveTo(hx + 44, hy - 220, hx + 40, hy - 150); g.closePath(); fillInk(g, "#ff8a1e", 6);
+    g.beginPath(); g.moveTo(hx - 14, hy - 152); g.quadraticCurveTo(hx - 8, hy - 210, hx + 6, hy - 235); g.quadraticCurveTo(hx + 22, hy - 200, hx + 22, hy - 152); g.closePath(); g.fillStyle = "#ffe066"; g.fill();
+  }
+  if (o.pose === "sword") {
+    const dx = -Math.sin(aR), dy = Math.cos(aR);
+    line(g, [[hx, hy], [hx + dx * 250, hy + dy * 250]], 18, INKC); line(g, [[hx, hy], [hx + dx * 246, hy + dy * 246]], 9, "#dfe6ee");
+    line(g, [[hx - dy * 40, hy + dx * 40], [hx + dy * 40, hy - dx * 40]], 14, "#c9932e");
+  }
   // kepala
   const hcy = tTop - headR * 0.82 + (walking ? 0 : 0);
   if (L.head === "hijab") {
     g.beginPath(); g.ellipse(cx, hcy + headR * 0.12, headR * 1.12, headR * 1.18, 0, 0, Math.PI * 2); fillInk(g, L.hijab ?? "#c25a7a");
     g.beginPath(); g.moveTo(cx - headR * 0.95, hcy + headR * 0.6); g.quadraticCurveTo(cx, hcy + headR * 1.7, cx + headR * 0.95, hcy + headR * 0.6); fillInk(g, L.hijab ?? "#c25a7a");
     g.beginPath(); g.ellipse(cx, hcy + headR * 0.15, headR * 0.82, headR * 0.86, 0, 0, Math.PI * 2); fillInk(g, skin, 6);
-    face(g, cx, hcy + headR * 0.05, headR * 0.85, o.face, !!o.blink, skin, false, o.talk ?? 0);
-    return;
+    if (!o.back) face(g, cx, hcy + headR * 0.05, headR * 0.85, o.face, !!o.blink, skin, false, o.talk ?? 0);
+    else { g.beginPath(); g.ellipse(cx, hcy + headR * 0.15, headR * 0.82, headR * 0.86, 0, 0, Math.PI * 2); fillInk(g, L.hijab ?? "#c25a7a", 6); }
+    g.restore(); return;
   }
   // telinga
   for (const s of [-1, 1]) circle(g, cx + s * headR * 0.98, hcy + headR * 0.12, headR * 0.17, skin, 7);
@@ -207,6 +231,17 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
   g.save(); g.globalAlpha = 0.18; g.beginPath(); g.ellipse(cx + headR * 0.45, hcy + headR * 0.35, headR * 0.35, headR * 0.5, -0.4, 0, Math.PI * 2); g.fillStyle = "#c98a6a"; g.fill(); g.restore();
   if (L.head === "hair") {
     g.beginPath(); g.arc(cx, hcy, headR, Math.PI * 1.02, Math.PI * 1.98); g.quadraticCurveTo(cx + headR * 0.4, hcy - headR * 0.35, cx, hcy - headR * 0.42); g.quadraticCurveTo(cx - headR * 0.5, hcy - headR * 0.35, cx - headR, hcy - headR * 0.05); fillInk(g, L.hair ?? "#2a1a12");
+  } else if (L.head === "crown") {
+    g.beginPath(); g.arc(cx, hcy, headR, Math.PI * 1.0, Math.PI * 2.0); g.closePath(); fillInk(g, L.hair ?? "#2a1a12");
+    const cy0 = hcy - headR * 0.72;
+    g.beginPath(); g.moveTo(cx - headR * 0.8, cy0 + 40); g.lineTo(cx - headR * 0.85, cy0 - 70); g.lineTo(cx - headR * 0.42, cy0 - 20); g.lineTo(cx, cy0 - 95); g.lineTo(cx + headR * 0.42, cy0 - 20); g.lineTo(cx + headR * 0.85, cy0 - 70); g.lineTo(cx + headR * 0.8, cy0 + 40); g.closePath(); fillInk(g, "#f2c33a");
+    for (const [x, c] of [[-0.45, "#e2453c"], [0, "#2f8fd0"], [0.45, "#2e9e4f"]] as const) circle(g, cx + headR * x, cy0 + 8, 13, c, 4);
+  } else if (L.head === "helmet") {
+    g.beginPath(); g.arc(cx, hcy - headR * 0.05, headR * 1.06, Math.PI * 1.0, Math.PI * 2.0); g.closePath(); fillInk(g, "#9aa3ad");
+    rr(g, cx - headR * 1.12, hcy - headR * 0.12, headR * 2.24, headR * 0.2, 8); fillInk(g, "#7d858f");
+    line(g, [[cx, hcy - headR * 1.08], [cx, hcy - headR * 1.4]], 12, INKC); circle(g, cx, hcy - headR * 1.45, 16, "#d23b35", 5);
   } else blangkon(g, cx, hcy - headR * 1.02, headR);
-  face(g, cx, hcy + headR * 0.08, headR, o.face, !!o.blink, skin, L.moustache, o.talk ?? 0);
+  if (!o.back) face(g, cx, hcy + headR * 0.08, headR, o.face, !!o.blink, skin, L.moustache, o.talk ?? 0);
+  else if (L.head !== "helmet" && L.head !== "crown" && L.head !== "hair") { g.beginPath(); g.arc(cx, hcy + headR * 0.15, headR * 0.92, 0, Math.PI * 2); fillInk(g, "#8a4a24", 7); }
+  g.restore();
 }

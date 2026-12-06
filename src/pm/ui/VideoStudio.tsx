@@ -10,7 +10,8 @@ import type { DeptId, Project, ResultDoc, Task } from '../types'
 import { useAudioSettings, VoiceControls } from './AudioStudio'
 import { PlanPreview } from './PlanPreview'
 import { JobPanel, RenderHow } from './ProdShared'
-import { ACTS, autoK3d, CAMS, MOODS, PLACES, resolveWorld, ROLES, sanitizeKartun, TAG_COLORS, WORLD_PICKS, WORLDS } from '../production/kartun'
+import { StoryboardPanel } from './Storyboard'
+import { ACTS, autoK3d, CAMS, FXS, MOODS, PLACES, PROPS, TRANS, resolveWorld, ROLES, sanitizeKartun, TAG_COLORS, WORLD_PICKS, WORLDS } from '../production/kartun'
 import type { CastMember, K3dScene } from '../production/kartun'
 
 /** teks yang diucapkan saja: petunjuk [jeda], *tebal* dsb dibuang */
@@ -132,6 +133,9 @@ function K3dEditor({ k, auto, onChange, locked }: { k: K3dScene; auto: boolean; 
                 {PLACES.filter((p) => p.world === w.id).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </optgroup>
             ))}
+            <optgroup label="Umum (semua cerita)">
+              {PLACES.filter((p) => p.world === 'umum').map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </optgroup>
           </select>
         </label>
         <label className="pm-field">
@@ -140,16 +144,41 @@ function K3dEditor({ k, auto, onChange, locked }: { k: K3dScene; auto: boolean; 
             {CAMS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </label>
+        <label className="pm-field">
+          <span>Transisi masuk</span>
+          <select value={k.trans ?? 'potong'} disabled={locked} onChange={(e) => set({ trans: e.target.value as K3dScene['trans'] })} data-k3d-trans>
+            {TRANS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </label>
       </div>
       <div className="k3d-row">
         <button className={'pm-choice sm' + (k.light === 'day' ? ' on' : '')} disabled={locked} onClick={() => set({ light: 'day' })} data-k3d-light="day">Siang</button>
         <button className={'pm-choice sm' + (k.light === 'golden' ? ' on' : '')} disabled={locked} onClick={() => set({ light: 'golden' })} data-k3d-light="golden">Senja</button>
         <label className="k3d-snow"><input type="checkbox" checked={!!k.snow} disabled={locked} onChange={(e) => set({ snow: e.target.checked })} data-k3d-snow /> Salju turun</label>
       </div>
+      <div className="pm-choices" data-k3d-fxs>
+        <button className={'pm-choice sm' + (!k.fx ? ' on' : '')} disabled={locked} onClick={() => set({ fx: null })} data-k3d-fx="">Cerah</button>
+        {FXS.map((f) => (
+          <button key={f.id} className={'pm-choice sm' + (k.fx === f.id ? ' on' : '')} disabled={locked} onClick={() => set({ fx: f.id })} data-k3d-fx={f.id}>{f.label}</button>
+        ))}
+      </div>
+      <div className="pm-field">
+        <span>Objek cerita di adegan</span>
+        <div className="pm-choices" data-k3d-props>
+          {PROPS.map((o) => {
+            const on = !!k.props?.includes(o.id)
+            return (
+              <button key={o.id} className={'pm-choice sm' + (on ? ' on' : '')} disabled={locked} onClick={() => set({ props: on ? (k.props ?? []).filter((x) => x !== o.id) : [...(k.props ?? []), o.id].slice(-4) })} data-k3d-prop={o.id}>{o.label}</button>
+            )
+          })}
+        </div>
+        {k.props?.includes('kapal') && !['pantai', 'pantai-karang', 'laut', 'es-kapal'].includes(k.place) && <small className="pm-muted">Kapal hanya tampak di lokasi pantai/laut.</small>}
+      </div>
       <div className="k3d-cast">
         <span className="pm-muted">Tokoh ({k.cast.length}/5)</span>
         {k.cast.map((c, i) => (
           <div key={i} className="k3d-member" data-k3d-member={i}>
+            <input value={c.name ?? ''} disabled={locked} placeholder="Nama (opsional)" maxLength={24} onChange={(e) => setCast(i, { name: e.target.value || undefined })} aria-label="Nama tokoh" data-k3d-name />
             <select value={c.who} disabled={locked} onChange={(e) => setCast(i, { who: e.target.value as CastMember['who'] })} aria-label="Tokoh">
               {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
@@ -354,12 +383,12 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
   const incl = plan.scenes.filter((s) => s.include)
   const storyWorld = resolveWorld(kartun?.world, incl)
 
-  const render = async () => {
+  const render = async (p: VideoPlan = plan) => {
     if (err) return notify(err, 'err')
     setBusy(true)
     try {
-      await flush(plan)
-      await createProduction('video', project.id, { title: project.name, audio: a, plan, scriptV: plan.scriptV ?? null })
+      await flush(p)
+      await createProduction('video', project.id, { title: project.name, audio: a, plan: p, scriptV: p.scriptV ?? null })
     } catch (e) {
       notify((e as Error).message, 'err')
     } finally {
@@ -385,6 +414,10 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
         </div>
       )}
 
+      {kartun && (
+        <StoryboardPanel projectId={project.id} plan={plan} locked={locked} err={err} pending={!!pending}
+          onApprove={async () => { const p = { ...plan, director: plan.director ? { ...plan.director, approvedAt: Date.now() } : plan.director }; setPlan(p); await render(p) }} />
+      )}
       {plan.settings.voice && <VoiceOverPanel plan={plan} locked={locked} onChange={set} />}
 
       <div className="vd-settings">
@@ -503,7 +536,7 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
         <div className="pm-actions">
           {locked && <span className="pm-muted">Proyek sudah selesai – pengaturan terkunci, tetapi video tetap bisa dirender.</span>}
           {err && <span className="vd-warn" data-plan-error>{err}</span>}
-          <button className="pm-btn primary" disabled={busy || !!pending || !!err} onClick={render} data-render-video>
+          <button className="pm-btn primary" disabled={busy || !!pending || !!err} onClick={() => render()} data-render-video>
             <Icon name="film" size={14} /> {pending ? 'Render menunggu Claude…' : kartun ? 'Render Kartun 3D (9:16, 1080p)' : `Render MP4 (${plan.settings.formats.join(' + ') || '—'}, ${plan.settings.resolution})`}
           </button>
         </div>

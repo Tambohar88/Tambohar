@@ -244,3 +244,163 @@ export const lightString = (root: THREE.Group, a: V3, b: V3, n = 9, sag = 0.6) =
     const m = new THREE.Mesh(S(0.09, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.2) })); m.position.set(x, y, z); root.add(m);
   }
 };
+
+// ---------------- objek cerita (muncul per adegan sesuai naskah) ----------------
+/** perahu kayu kecil */
+export const boat = (root: THREE.Group, p: V3, ry = 0, s = 1, col = "#8a5a36") => {
+  const g = new THREE.Group();
+  g.add(mesh(B(4.2, 0.7, 1.5), col, [0, 0.35, 0]));
+  g.add(mesh(new THREE.ConeGeometry(0.76, 1.3, 4), col, [2.7, 0.35, 0], { rot: [0, 0, -Math.PI / 2], scale: [1, 1, 0.98] }));
+  g.add(mesh(B(4.0, 0.08, 1.3), "#c9a06a", [0, 0.72, 0]));
+  g.add(mesh(B(0.3, 0.12, 1.3), "#6b4426", [-0.6, 0.8, 0]));
+  g.add(mesh(C(0.05, 0.05, 2.6), "#5a3b22", [1.4, 0.95, 0.4], { rot: [0.5, 0, 0.9] })); // dayung
+  root.add(at(g, p, ry, s)); return g;
+};
+/** kapal layar kayu (cerita rakyat / perantau) */
+export const sailShip = (root: THREE.Group, p: V3, ry = 0, s = 1, sail = "#f3ead6") => {
+  const g = new THREE.Group();
+  g.add(mesh(B(16, 2.6, 5), "#7a4a2a", [0, 1.3, 0]));
+  g.add(mesh(new THREE.ConeGeometry(2.55, 5, 4), "#7a4a2a", [10.4, 1.3, 0], { rot: [0, 0, -Math.PI / 2], scale: [1, 1, 0.98] }));
+  g.add(mesh(B(16.4, 0.4, 5.2), "#4a2c18", [0, 0.2, 0]));
+  g.add(mesh(B(15, 0.2, 4.6), "#c9a06a", [0, 2.6, 0]));
+  g.add(mesh(B(4, 2, 4.4), "#8a5a36", [-6, 3.6, 0]));
+  for (const [x, h] of [[1.5, 11], [-2.5, 8.5]] as const) {
+    g.add(mesh(C(0.14, 0.18, h), "#5a3b22", [x, 2.6 + h / 2, 0]));
+    g.add(mesh(B(0.12, h * 0.62, 4.2), sail, [x + 0.35, 2.6 + h * 0.55, 0], { scale: [1, 1, 1] }));
+    g.add(mesh(B(0.14, 0.14, 4.6), "#5a3b22", [x, 2.6 + h * 0.88, 0]));
+  }
+  g.add(mesh(B(1.3, 0.8, 0.05), "#d23b35", [1.5, 14, 0.4]));
+  for (let i = 0; i < 6; i++) g.add(mesh(C(0.2, 0.2, 0.08, 12), "#2b2224", [-5 + i * 2.2, 1.7, 2.52], { rot: [Math.PI / 2, 0, 0] }));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** orang yang membatu (bersujud) – batu karang berbentuk manusia */
+export const stoneFigure = (root: THREE.Group, p: V3, ry = 0, s = 1) => {
+  const g = new THREE.Group(), st = "#8d9096", dk = "#6f7278";
+  g.add(mesh(S(1, 1), dk, [0, 0.25, 0], { scale: [1.6, 0.5, 1.3] }));
+  g.add(mesh(S(1, 2), st, [0, 0.75, -0.1], { scale: [0.62, 0.55, 0.85], rot: [0.5, 0, 0] }));
+  g.add(mesh(S(0.34, 2), st, [0, 0.62, 0.75]));
+  for (const x of [-0.42, 0.42]) g.add(mesh(C(0.12, 0.14, 0.9, 8), st, [x, 0.45, 0.55], { rot: [1.1, 0, 0] }));
+  for (const x of [-0.3, 0.3]) g.add(mesh(B(0.3, 0.3, 0.9), dk, [x, 0.35, -0.55]));
+  const q = rng(4);
+  for (let i = 0; i < 5; i++) g.add(mesh(S(0.25 + q() * 0.3, 0), dk, [(q() - 0.5) * 2.4, 0.15, (q() - 0.5) * 1.8]));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** peti harta berisi koin emas */
+export const chest = (root: THREE.Group, p: V3, ry = 0, s = 1) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(1.3, 0.7, 0.8), "#8a5a2a", [0, 0.35, 0]));
+  for (const x of [-0.45, 0.45]) g.add(mesh(B(0.1, 0.72, 0.82), "#d9a93a", [x, 0.36, 0]));
+  g.add(mesh(B(1.32, 0.12, 0.82), "#6b4220", [0, 0.92, -0.32], { rot: [-1.1, 0, 0] }));
+  g.add(mesh(B(1.2, 0.18, 0.7), "#f2c94c", [0, 0.72, 0]));
+  const q = rng(8);
+  for (let i = 0; i < 9; i++) g.add(mesh(C(0.11, 0.11, 0.04, 12), "#f2c94c", [(q() - 0.5) * 1.6, 0.03, 0.55 + q() * 0.5], { rot: [0, 0, 0] }));
+  g.add(mesh(S(0.12, 1), "#e2453c", [0.2, 0.85, 0.1]));
+  g.add(mesh(S(0.1, 1), "#3fa0e0", [-0.25, 0.84, 0.05]));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** kuda */
+export const horse = (root: THREE.Group, p: V3, ry = 0, s = 1, col = "#8a5532", mane = "#3a2418") => {
+  const g = new THREE.Group();
+  g.add(mesh(S(1, 2), col, [0, 1.45, 0], { scale: [1.15, 0.55, 0.5] }));
+  const neck = mesh(C(0.22, 0.3, 1.1, 10), col, [0.95, 1.95, 0], { rot: [0, 0, -0.55] }); g.add(neck);
+  g.add(mesh(B(0.75, 0.32, 0.32), col, [1.45, 2.35, 0], { rot: [0, 0, -0.35] }));
+  g.add(mesh(B(0.12, 0.6, 0.12), mane, [0.85, 2.15, 0], { rot: [0, 0, -0.55] }));
+  for (const z of [-0.1, 0.1]) g.add(mesh(new THREE.ConeGeometry(0.06, 0.2, 6), col, [1.2, 2.62, z]));
+  for (const z of [-0.16, 0.16]) g.add(mesh(S(0.05, 1), "#1c0609", [1.55, 2.45, z]));
+  for (const [x, z] of [[0.75, 0.2], [0.75, -0.2], [-0.75, 0.2], [-0.75, -0.2]] as const) {
+    g.add(mesh(C(0.1, 0.08, 1.2, 8), col, [x, 0.6, z]));
+    g.add(mesh(C(0.11, 0.11, 0.14, 8), "#2b2224", [x, 0.07, z]));
+  }
+  g.add(mesh(C(0.05, 0.16, 0.9, 8), mane, [-1.25, 1.25, 0], { rot: [0, 0, -0.5] }));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** api unggun (berkedip lewat tick) */
+export const campfire = (root: THREE.Group, p: V3, s = 1) => {
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) g.add(mesh(C(0.08, 0.08, 1.1, 8), "#5a3b22", [0, 0.1, 0], { rot: [Math.PI / 2, (i * Math.PI) / 4, 0] }));
+  const q = rng(2);
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; g.add(mesh(S(0.14, 0), "#7a7d82", [Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62], { scale: [1, 0.7, 1 + q() * 0.3] })); }
+  const flame = new THREE.Group();
+  const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.1, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.9, 0.2), toneMapped: true }));
+  const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.0, 0.6), toneMapped: true }));
+  f1.position.y = 0.6; f2.position.y = 0.48; flame.add(f1, f2); g.add(flame);
+  const glow = new THREE.PointLight("#ff9a3c", 6, 9); glow.position.y = 0.9; g.add(glow);
+  root.add(at(g, p, 0, s));
+  return { g, tick: (t: number) => { const k = 1 + 0.18 * Math.sin(t * 17) + 0.1 * Math.sin(t * 29); flame.scale.set(1, k, 1); glow.intensity = 5 + 2 * Math.sin(t * 13); } };
+};
+/** batu karang besar */
+export const rock = (root: THREE.Group, p: V3, s = 1, seed = 1, col = "#8d8a84") => {
+  const q = rng(seed);
+  const m = mesh(S(1, 0), col, [p[0], 0.5 * s, p[2]], { scale: [s * (1.2 + q() * 0.6), s * (0.9 + q() * 0.7), s * (1 + q() * 0.5)], rot: [q(), q() * 6, q()] });
+  root.add(m); return m;
+};
+/** obor bertiang (menyala, berkedip) */
+export const torchPost = (root: THREE.Group, p: V3, h = 2.4) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.07, 0.09, h, 8), "#5a3b22", [0, h / 2, 0]));
+  g.add(mesh(C(0.16, 0.1, 0.3, 10), "#3a2a20", [0, h, 0]));
+  const fl = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.3, 0.3) }));
+  fl.position.y = h + 0.4; g.add(fl);
+  root.add(at(g, p));
+  return { g, tick: (t: number) => { fl.scale.set(1, 1 + 0.2 * Math.sin(t * 19 + p[0]), 1); } };
+};
+/** bendera perang di tiang */
+export const banner = (root: THREE.Group, p: V3, col = "#d23b35", h = 6) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.06, 0.08, h, 8), "#5a3b22", [0, h / 2, 0]));
+  const f = mesh(B(0.05, 2.2, 1.3), col, [0, h - 1.3, 0.68]); g.add(f);
+  root.add(at(g, p));
+  return { g, tick: (t: number) => { f.rotation.y = 0.18 * Math.sin(t * 3 + p[0]); } };
+};
+/** tenda perang segitiga */
+export const warTent = (root: THREE.Group, p: V3, col = "#d8c8a0", ry = 0, s = 1) => {
+  const g = new THREE.Group();
+  const sh = new THREE.Shape([new THREE.Vector2(-1.8, 0), new THREE.Vector2(1.8, 0), new THREE.Vector2(0, 2.4)]);
+  g.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: 3.4, bevelEnabled: false }), col, [0, 0, -1.7]));
+  g.add(mesh(B(0.9, 1.4, 0.05), "#3a2a20", [0, 0.7, 1.72]));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** gunung berpuncak */
+export const mountain = (root: THREE.Group, p: V3, r = 30, h = 40, col = "#6f8f5a", snow = true) => {
+  root.add(mesh(new THREE.ConeGeometry(r, h, 7), col, [p[0], h / 2 - 2, p[2]], { shadow: false }));
+  if (snow) root.add(mesh(new THREE.ConeGeometry(r * 0.3, h * 0.3, 7), "#f1f5fa", [p[0], h * 0.86 - 2, p[2]], { shadow: false }));
+};
+/** dinding batu bata / benteng dengan gerigi */
+export const fortWall = (root: THREE.Group, c: V3, w = 40, h = 7, col = "#a8957a") => {
+  root.add(mesh(B(w, h, 2.4), col, [c[0], h / 2, c[2]]));
+  for (let x = -w / 2 + 1; x < w / 2; x += 2.4) root.add(mesh(B(1.2, 1.1, 2.4), col, [c[0] + x, h + 0.55, c[2]]));
+};
+/** menara jaga bulat */
+export const tower = (root: THREE.Group, p: V3, h = 14, col = "#b09c78") => {
+  const g = new THREE.Group();
+  g.add(mesh(C(2.6, 3, h, 16), col, [0, h / 2, 0]));
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.add(mesh(B(0.9, 1, 0.9), col, [Math.cos(a) * 2.6, h + 0.5, Math.sin(a) * 2.6])); }
+  g.add(mesh(new THREE.ConeGeometry(3.2, 3.6, 16), "#9c4a36", [0, h + 3, 0]));
+  for (const y of [h * 0.4, h * 0.7]) g.add(mesh(B(0.6, 1.1, 0.1), "#2b2224", [0, y, 3.0]));
+  root.add(at(g, p)); return g;
+};
+/** candi bertingkat dengan stupa */
+export const temple = (root: THREE.Group, p: V3, s = 1, col = "#8f8a7c") => {
+  const g = new THREE.Group();
+  for (let i = 0; i < 5; i++) g.add(mesh(B(20 - i * 3.4, 2, 20 - i * 3.4), i % 2 ? col : "#7f7a6e", [0, 1 + i * 2, 0]));
+  g.add(mesh(S(2.6, 2), col, [0, 11.2, 0], { scale: [1, 0.85, 1] }));
+  g.add(mesh(C(0.25, 0.6, 3, 10), col, [0, 13.8, 0]));
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.add(mesh(S(0.8, 1), col, [Math.cos(a) * 6.5, 9.6, Math.sin(a) * 6.5], { scale: [1, 1.2, 1] })); }
+  g.add(mesh(B(3.4, 10, 4), "#7f7a6e", [0, 4, 9.6], { rot: [0.78, 0, 0] })); // tangga
+  root.add(at(g, p, 0, s)); return g;
+};
+/** singgasana */
+export const throne = (root: THREE.Group, p: V3, s = 1) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(3.4, 0.5, 2.4), "#7a3a2a", [0, 0.25, 0]));
+  g.add(mesh(B(1.6, 0.6, 1.2), "#c9932e", [0, 0.8, 0]));
+  g.add(mesh(B(1.7, 2.6, 0.3), "#c9932e", [0, 1.8, -0.55]));
+  g.add(mesh(S(0.3, 1), "#e2453c", [0, 3.2, -0.55]));
+  for (const x of [-0.85, 0.85]) g.add(mesh(B(0.2, 0.6, 1.2), "#a87a22", [x, 1.25, 0]));
+  root.add(at(g, p, 0, s)); return g;
+};
+/** dermaga kayu */
+export const pier = (root: THREE.Group, p: V3, len = 30, w = 5) => {
+  root.add(mesh(B(w, 0.3, len), "#a0784a", [p[0], 0.15, p[2] - len / 2]));
+  for (let z = 0; z < len; z += 3) for (const x of [-w / 2, w / 2]) root.add(mesh(C(0.18, 0.18, 2.4, 8), "#6b4a32", [p[0] + x, -0.6, p[2] - z]));
+};

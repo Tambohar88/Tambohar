@@ -25,6 +25,8 @@ import { researchToText } from './research/toText'
 import type { AudioSettings, ProductionJob, VideoPlan, VoSegment } from './production/types'
 import { normalizeProdResult, resultSummary, sanitizeSettings } from './production/build'
 import { autoK3d, resolveWorld, sanitizeK3d } from './production/kartun'
+import { checkVariety, type Direction } from './production/director'
+import { TTS_WPS as PROD_TTS_WPS } from './production/catalog'
 import { deleteAsset } from './production/media'
 import { isSocialProject, social, socialOf } from './social/catalog'
 import { buildSocialPrompt, contentFromPack, packToText, parsePack, postHash, SECTION_LABEL as SOCIAL_LABEL } from './social/pack'
@@ -1134,7 +1136,98 @@ function videoForJob(plan: VideoPlan) {
   if (settings.style !== 'kartun3d') return { settings, scenes: plan.scenes.map(({ k3d: _k, ...s }) => s) }
   const inc = plan.scenes.filter((s) => s.include)
   const world = resolveWorld(settings.kartun!.world, inc)
-  return { settings: { ...settings, kartun: { ...settings.kartun!, world } }, scenes: plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, world) })) }
+  const scenes = plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, world) }))
+  // adegan tanpa pengaturan (tebakan otomatis) ikut diperiksa variasinya, agar latar/kamera tidak sama terus;
+  // adegan yang diatur pengguna/Sutradara tidak diubah di sini
+  const autoKeys = new Set(plan.scenes.filter((s) => !sanitizeK3d(s.k3d)).map((s) => s.key))
+  if (autoKeys.size) {
+    const live = scenes.filter((s) => s.include)
+    const checked = checkVariety(live.map((s) => ({ label: s.label, narration: s.narration, visual: s.visual ?? '', k3d: s.k3d, continuity: !!s.continuity })), plan.director?.characters ?? [], plan.director?.genre)
+    live.forEach((s, i) => { if (autoKeys.has(s.key)) s.k3d = checked.scenes[i].k3d })
+  }
+  return { settings: { ...settings, kartun: { ...settings.kartun!, world } }, scenes }
+}
+
+/** jalankan Sutradara Cerita (mode naskah) atas kalimat-kalimat naskah */
+async function runDirector(title: string, text: string, idea: string, onText?: (t: string) => void): Promise<Direction> {
+  const provider = textProvider()
+  const st = provider?.status().state
+  if (!provider || st === 'unavailable' || st === 'denied' || st === 'not-configured' || st === 'checking')
+    throw new Error(provider?.status().detail ?? 'Penyedia AI belum tersedia.')
+  const { directorPrompt, parseDirector, splitSentences } = await import('./production/director')
+  const { detectWorld } = await import('./production/kartun')
+  const sentences = splitSentences(text)
+  if (sentences.length < 2) throw new Error('Naskah terlalu pendek – minimal 2 kalimat.')
+  if (sentences.length > 400) throw new Error('Naskah terlalu panjang (lebih dari 400 kalimat). Bagi menjadi beberapa video.')
+  const key = jobKey('sutradara-' + Date.now().toString(36), 'naskah')
+  pm.set({ running: { ...state.running, [key]: { text: '', startedAt: Date.now(), revision: false } } })
+  try {
+    const res = await provider.run({
+      prompt: directorPrompt(title, sentences, idea.trim().slice(0, 600)),
+      signal: new AbortController().signal,
+      onText: (t) => {
+        onText?.(t)
+        const job = pm.get().running[key]
+        if (job) pm.set({ running: { ...pm.get().running, [key]: { ...job, text: t } } })
+      },
+    })
+    return parseDirector(res.text, sentences, detectWorld([title, text]))
+  } catch (e) {
+    throw e instanceof AIError ? new Error(e.message) : e
+  } finally {
+    const r = { ...pm.get().running }
+    delete r[key]
+    pm.set({ running: r })
+  }
+}
+
+function directedPlan(d: Direction, base: Partial<VideoPlan['settings']>, keyPrefix = 'd'): VideoPlan {
+  const TTS_WPS = PROD_TTS_WPS
+  const scenes = d.scenes.map((s, i) => ({
+    key: `${keyPrefix}${i + 1}`, label: s.label, narration: s.narration, subtitle: '', duration: Math.max(2.5, +(s.narration.split(/\s+/).length / TTS_WPS + 0.4).toFixed(1)),
+    transition: 'potong' as const, include: true, media: null, k3d: s.k3d, visual: s.visual, continuity: s.continuity,
+  }))
+  return {
+    scenes,
+    settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: 'none', musicVolume: 25, voice: true, ...base, style: 'kartun3d', kartun: { world: d.world, topic: d.topic, hookA: d.hookA, hookB: d.hookB } } as VideoPlan['settings'],
+    director: d.info,
+    updatedAt: Date.now(),
+  }
+}
+
+/**
+ * Sutradara Cerita: pengguna memberi NASKAH STORYTELLING → Claude menganalisis seluruh cerita, membagi adegan &
+ * menyutradarai visual → pemeriksaan konsistensi & variasi → storyboard ditampilkan untuk DISETUJUI (belum dirender).
+ */
+export async function createStoryFromScript(title: string, text: string, idea = '', onText?: (t: string) => void, ownVoice = false): Promise<string> {
+  const name = (title.trim() || text.trim().split(/[.!?\n]/)[0]).slice(0, 80)
+  if (!text.trim()) throw new Error('Tempel naskah Storytelling-nya dulu.')
+  const d = await runDirector(name, text, idea, onText)
+  const { genre } = await import('./production/director')
+  const words = d.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)
+  const pid = await createProject({ name, contentType: 'short-video', platforms: ['yt-shorts', 'tiktok', 'ig-reels'], durationSec: Math.round(words / PROD_TTS_WPS), brief: ('Video Kartun 3D dari naskah Storytelling. ' + idea).trim(), depts: ['naskah', 'editing'] })
+  await saveManual(pid, 'naskah', text.trim(), 'Naskah Storytelling dari pengguna')
+  await saveVideoPlan(pid, directedPlan(d, { music: genre(d.info.genre).music, ...(ownVoice ? { voiceSource: 'rekaman' as const, ownVoice: null } : {}) }), 'Storyboard disusun Sutradara Cerita')
+  pm.set({ focusDept: 'editing' })
+  openProject(pid)
+  notify('Storyboard siap – periksa lalu tekan "Setujui & Render"')
+  return pid
+}
+
+/** sutradarai ulang rencana video yang sudah ada (narasi tetap dari adegan yang ada) */
+export async function redirectVideoPlan(projectId: string, onText?: (t: string) => void): Promise<void> {
+  const p = state.projects.find((x) => x.id === projectId)
+  const plan = p?.videoPlan
+  if (!p || !plan) throw new Error('Rencana video belum ada.')
+  const text = plan.scenes.filter((s) => s.include).map((s) => s.narration.trim()).filter(Boolean).join('\n')
+  const d = await runDirector(p.name, text, '', onText)
+  const keep = plan.settings
+  const next = directedPlan(d, { ...keep }, 'r' + Date.now().toString(36).slice(-3) + '-')
+  next.settings = { ...keep, style: 'kartun3d', kartun: { ...(keep.kartun ?? { world: 'otomatis', topic: '', hookA: '', hookB: '' }), world: d.world } } as VideoPlan['settings']
+  next.scriptV = plan.scriptV
+  next.storyboardV = plan.storyboardV
+  await saveVideoPlan(projectId, next, 'Storyboard disutradarai ulang')
+  notify('Storyboard baru siap – periksa lalu setujui')
 }
 
 /**
@@ -1165,27 +1258,25 @@ export async function createKartunKilat(title: string, sec: number, idea = '', o
       },
     })
     const story = parseKilat(res.text, name)
+    const { genre } = await import('./production/director')
     pid = await createProject({ name, contentType: 'short-video', platforms: ['yt-shorts', 'tiktok', 'ig-reels'], durationSec: sec, brief: (`Kartun 3D otomatis dari judul. ${idea}`).trim(), depts: ['naskah', 'editing'] })
     await saveManual(pid, 'naskah', story.scenes.map((s, i) => `${i + 1}. ${s.label}\n${s.narration}`).join('\n\n'), 'Ditulis otomatis (Kartun 3D Otomatis)')
     const plan: VideoPlan = {
       scenes: story.scenes.map((s, i) => ({
         key: 'k' + (i + 1), label: i === 0 ? 'Hook 3 detik' : s.label, narration: s.narration, subtitle: '', duration: i === 0 ? HOOK_SEC : Math.max(2.5, +(s.narration.split(/\s+/).length / TTS_WPS + 0.4).toFixed(1)),
-        transition: 'potong', include: true, media: null, k3d: s.k3d,
+        transition: 'potong', include: true, media: null, k3d: s.k3d, visual: s.visual,
       })),
-      settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: 'none', musicVolume: 25, voice: true, style: 'kartun3d', kartun: { world: story.world, topic: story.topic, hookA: story.hookA, hookB: story.hookB }, ...(ownVoice ? { voiceSource: 'rekaman' as const, ownVoice: null } : {}) },
+      settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: genre(story.info.genre).music, musicVolume: 25, voice: true, style: 'kartun3d', kartun: { world: story.world, topic: story.topic, hookA: story.hookA, hookB: story.hookB }, ...(ownVoice ? { voiceSource: 'rekaman' as const, ownVoice: null } : {}) },
+      director: story.info,
       updatedAt: Date.now(),
     }
-    await saveVideoPlan(pid, plan, 'Rencana video Kartun 3D disusun otomatis')
-    if (ownVoice) {
-      // suara sendiri: naskah sudah jadi → pengguna merekam & mengunggah di Studio Video, lalu menekan Render
-      pm.set({ focusDept: 'editing' })
-      openProject(pid)
-      notify('Cerita siap – rekam naskahnya lalu unggah di Studio Video')
-      return pid
-    }
-    const id = await createProduction('video', pid, { title: name, audio: { ...DEFAULT_AUDIO }, plan })
-    openProduction(id)
-    return id
+    await saveVideoPlan(pid, plan, 'Storyboard Kartun 3D disusun Sutradara Cerita')
+    // storyboard ditampilkan dulu untuk disetujui; render baru dimulai setelah pengguna menekan "Setujui & Render"
+    pm.set({ focusDept: 'editing' })
+    openProject(pid)
+    notify(ownVoice ? 'Storyboard siap – rekam naskahnya, unggah, lalu setujui' : 'Storyboard siap – periksa lalu tekan "Setujui & Render"')
+    void DEFAULT_AUDIO
+    return pid
   } catch (e) {
     const err = e as Error
     if (pid) await mutate(pid, (x) => { const t = x.tasks.find((t) => t.dept === 'naskah'); if (t) t.lastError = err.message }).catch(() => {})

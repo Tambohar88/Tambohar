@@ -1,3 +1,4 @@
+import type { DirectorInfo } from './director'
 /**
  * STEP 11 – AI Audio & Video Production Studio: model data.
  *
@@ -62,6 +63,10 @@ export interface VideoScene {
   media: MediaRef | null
   /** Kartun 3D: lokasi, kamera, tokoh & label adegan (kosong = tebakan otomatis) */
   k3d?: K3dScene
+  /** storyboard Sutradara: deskripsi visual adegan (apa yang tampak & bergerak) */
+  visual?: string
+  /** latar sengaja sama dengan adegan sebelumnya (kesinambungan cerita) */
+  continuity?: boolean
 }
 
 export interface VideoSettings {
@@ -97,6 +102,8 @@ export interface VideoPlan {
   /** versi naskah / storyboard asal adegan */
   scriptV?: number
   storyboardV?: number
+  /** hasil Sutradara Cerita (genre, tokoh, laporan pemeriksaan variasi, persetujuan) */
+  director?: DirectorInfo
   updatedAt: number
 }
 

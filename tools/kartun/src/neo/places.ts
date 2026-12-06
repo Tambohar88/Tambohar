@@ -123,7 +123,133 @@ const B: Record<PlaceId, Build> = {
     P.ship(root, [X + 10, 0, -70], -0.3, "#c94a3a", 0.8);
     return { stage: [X, 0, 0], ground: "#eed9a6" };
   },
+  laut: (root, X) => {
+    // di atas geladak kapal layar, laut lepas di sekeliling
+    const sea0 = P.sea(root, [X, 0, 150], 420, 420); sea0.position.y = -1.6;
+    const g = new THREE.Group(); g.position.set(X, 0, 0);
+    g.add(mesh(new THREE.BoxGeometry(9, 0.3, 26), "#c9a06a", [0, -0.15, -8]));
+    g.add(mesh(new THREE.BoxGeometry(9.6, 1.6, 27), "#7a4a2a", [0, -1.1, -8]));
+    for (const x of [-4.55, 4.55]) { g.add(mesh(new THREE.BoxGeometry(0.2, 0.9, 26), "#6b4426", [x, 0.45, -8])); for (let i = 0; i < 9; i++) g.add(mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), "#5a3b22", [x, 0.45, 3 - i * 3])); }
+    g.add(mesh(new THREE.CylinderGeometry(0.22, 0.28, 16, 12), "#5a3b22", [0, 8, -6]));
+    const sail = mesh(new THREE.BoxGeometry(7, 9, 0.12), "#f3ead6", [0, 9, -6.4]); g.add(sail);
+    g.add(mesh(new THREE.BoxGeometry(7.6, 0.18, 0.18), "#5a3b22", [0, 13.6, -6.3]));
+    g.add(mesh(new THREE.BoxGeometry(1.4, 0.9, 0.05), "#d23b35", [0.7, 16.3, -6]));
+    for (const [x, z] of [[-2.8, -2.5], [2.9, -3.2]] as const) P.crate(g, [x, 0, z], 0.8);
+    g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.0, 14), "#8a5a36", [-3, 0.5, -10]));
+    root.add(g);
+    P.sailShip(root, [X + 40, -1.6, -120], -0.4, 1.3); 
+    root.add(mesh(new THREE.IcosahedronGeometry(1, 3), "#6fae55", [X - 70, -6, -230], { scale: [60, 14, 30], shadow: false }));
+    return { stage: [X, 0, 0], ground: "#c9a06a", tick: (t) => { g.rotation.z = 0.025 * Math.sin(t * 0.9); g.position.y = 0.12 * Math.sin(t * 1.3); sail.scale.z = 1 + 0.6 * Math.sin(t * 2); } };
+  },
+  "pantai-karang": (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#e6cf98", "#c9b07a", 18); P.sea(root, [X, 0, -12], 340, 220);
+    for (const [x, z, s, sd] of [[-9, -9, 2.6, 1], [11, -11, 3.2, 2], [-16, -16, 4, 3], [4, -20, 2.2, 4], [20, -6, 2, 5], [-5, -4.5, 1, 6], [7.5, -5, 1.2, 7]] as const) P.rock(root, [X + x, 0, z], s, sd);
+    root.add(mesh(new THREE.IcosahedronGeometry(1, 1), "#7d7a73", [X - 46, -2, -40], { scale: [26, 30, 22] }));
+    root.add(mesh(new THREE.IcosahedronGeometry(1, 1), "#8d8a84", [X + 50, -2, -50], { scale: [24, 22, 20] }));
+    for (const [x, z, s] of [[-14, -2, 1], [16, -1, 1.1]] as const) P.palm(root, [X + x, 0, z], s);
+    return { stage: [X, 0, 0], ground: "#e6cf98" };
+  },
+  istana: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#cdbb98", "#b09c78", 19); P.ring(root, [X, 0, 0], ["#7fa95c", "#6c9a50", "#8fb86a"], 110);
+    const g = new THREE.Group(); g.position.set(X, 0, -20);
+    g.add(mesh(new THREE.BoxGeometry(22, 1.2, 14), "#a8957a", [0, 0.6, 0]));
+    for (let i = 0; i < 6; i++) for (const z of [-5, 5]) g.add(mesh(new THREE.CylinderGeometry(0.35, 0.35, 6, 12), "#7a3a2a", [-9 + i * 3.6, 4.2, z]));
+    g.add(mesh(new THREE.ConeGeometry(15, 4, 4), "#5a3a2a", [0, 9, 0], { rot: [0, Math.PI / 4, 0], scale: [1, 1, 0.68] }));
+    g.add(mesh(new THREE.ConeGeometry(7, 4.4, 4), "#4a2c20", [0, 12.4, 0], { rot: [0, Math.PI / 4, 0], scale: [1, 1, 0.7] }));
+    g.add(mesh(new THREE.SphereGeometry(0.5, 12, 8), "#e8c45a", [0, 14.8, 0]));
+    g.add(mesh(new THREE.BoxGeometry(23, 0.5, 15), "#e8c45a", [0, 7.25, 0]));
+    root.add(g);
+    for (const x of [-4.2, 4.2]) { // gerbang candi bentar
+      const gt = new THREE.Group(); gt.position.set(X + x, 0, -9);
+      for (let i = 0; i < 4; i++) gt.add(mesh(new THREE.BoxGeometry(3 - i * 0.6, 2.2, 2.2 - i * 0.4), i % 2 ? "#b5533c" : "#9c4a36", [x > 0 ? -i * 0.25 : i * 0.25, 1.1 + i * 2.2, 0]));
+      root.add(gt);
+    }
+    for (const [x, z, s, sd] of [[-14, -6, 1, 1], [14, -8, 1.1, 2], [-18, -26, 1.2, 3], [19, -28, 1, 4]] as const) roundTree(root, [X + x, 0, z], s, sd);
+    for (const x of [-7, 7]) P.lamp(root, [X + x, 0, -5], 2.8);
+    return { stage: [X, 0, 0], ground: "#cdbb98" };
+  },
+  gunung: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#8fae6a", "#6f8f52", 20);
+    for (const [x, z, r, h, c] of [[-40, -120, 45, 70, "#6f8f5a"], [30, -150, 60, 95, "#5f7f52"], [90, -110, 40, 60, "#7f9f62"], [-100, -160, 55, 80, "#6a8a56"]] as const) P.mountain(root, [X + x, 0, z], r, h, c);
+    root.add(mesh(new THREE.PlaneGeometry(3.2, 70), "#c9b088", [X, 0.02, -35], { rot: [-Math.PI / 2, 0, 0], shadow: false }));
+    for (const [x, z, s] of [[-6, -6, 1.1], [7, -9, 1.3], [-11, -18, 1.5], [12, -22, 1.4], [-4, -30, 1.2], [5, -40, 1.6]] as const) root.add(mesh(new THREE.ConeGeometry(1.6 * s, 5 * s, 8), "#3f6f3a", [X + x, 2.5 * s, z]));
+    for (const [x, z, s, sd] of [[-3, -3.5, 0.6, 1], [4, -5, 0.8, 2], [-9, -11, 1.4, 3]] as const) P.rock(root, [X + x, 0, z], s, sd);
+    return { stage: [X, 0, 0], up: 6, ground: "#8fae6a" };
+  },
+  "kota-kuno": (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#c4b293", "#a8957a", 21); P.ring(root, [X, 0, 0], ["#7fa95c", "#6c9a50"], 120);
+    root.add(mesh(new THREE.PlaneGeometry(7, 120), "#a8a092", [X, 0.02, -50], { rot: [-Math.PI / 2, 0, 0], shadow: false }));
+    const cols = ["#efe2c6", "#e6d6b8", "#f1e6cf", "#e0cfae"];
+    for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) P.home(root, [X + sd * (8 + (i % 2)), 0, -6 - i * 10], cols[(i + (sd > 0 ? 1 : 0)) % 4], i % 2 ? "#9c4a36" : "#b5533c", 7, 6, 3.4, (sd * -Math.PI) / 2);
+    for (const [x, z, c] of [[-4.5, -8, "#d9453a"], [4.5, -14, "#e0b93a"]] as const) P.stall(root, [X + x, 0, z], c, x > 0 ? -0.4 : 0.4);
+    P.fortWall(root, [X, 0, -70], 60, 8);
+    for (const [x, z] of [[-4, -4], [4, -6], [-4, -22], [4, -26]] as const) P.lamp(root, [X + x, 0, z], 2.8);
+    return { stage: [X, 0, 0], ground: "#c4b293" };
+  },
+  ruang: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#7a8a5a", "#5f7044", 22);
+    root.add(mesh(new THREE.BoxGeometry(16, 0.2, 12), "#b08a5a", [X, 0.1, -3]));
+    root.add(mesh(new THREE.BoxGeometry(16, 5.5, 0.3), "#e8d8b8", [X, 2.75, -9]));
+    for (const sd of [-1, 1]) root.add(mesh(new THREE.BoxGeometry(0.3, 5.5, 12), "#dccaa6", [X + sd * 8, 2.75, -3]));
+    root.add(mesh(new THREE.BoxGeometry(2.6, 1.8, 0.1), "#a9d2ef", [X + 3.5, 3, -8.8]));
+    root.add(mesh(new THREE.BoxGeometry(2.8, 0.15, 0.2), "#6b4426", [X + 3.5, 2.05, -8.75]));
+    root.add(mesh(new THREE.BoxGeometry(1.6, 3.2, 0.1), "#6b4426", [X - 4.5, 1.7, -8.8]));
+    root.add(mesh(new THREE.BoxGeometry(3, 0.15, 1.6), "#8a5a36", [X + 3.5, 1.1, -5.5]));
+    for (const [x, z] of [[2.2, -4.9], [4.8, -4.9]] as const) root.add(mesh(new THREE.BoxGeometry(0.12, 1.1, 0.12), "#6b4426", [X + x, 0.55, z]));
+    root.add(mesh(new THREE.BoxGeometry(2.4, 0.9, 1), "#9a6a3a", [X - 5.5, 0.55, -7.8]));
+    P.lamp(root, [X + 3.5, 1.2, -5.5], 0.6);
+    root.add(mesh(new THREE.BoxGeometry(3.6, 0.04, 2.4), "#b5533c", [X - 0.5, 0.22, -2.5], { shadow: false }));
+    return { stage: [X, 0.2, 0], ground: "#b08a5a" };
+  },
+  balairung: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#8fa86a", "#6f8f52", 23);
+    root.add(mesh(new THREE.BoxGeometry(22, 0.3, 26), "#cdbb98", [X, 0.15, -8]));
+    root.add(mesh(new THREE.BoxGeometry(3.2, 0.04, 22), "#a83232", [X, 0.32, -8], { shadow: false }));
+    root.add(mesh(new THREE.BoxGeometry(22, 9, 0.4), "#e6d6b8", [X, 4.5, -21]));
+    for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) root.add(mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.5, 14), "#7a3a2a", [X + sd * 6, 4.25, 2 - i * 5]));
+    root.add(mesh(new THREE.BoxGeometry(23, 0.6, 27), "#5a3a2a", [X, 8.8, -8]));
+    root.add(mesh(new THREE.BoxGeometry(8, 1.2, 4), "#b09c78", [X, 0.6, -17]));
+    P.throne(root, [X, 1.2, -17.5], 1.2);
+    for (const sd of [-1, 1]) { P.banner(root, [X + sd * 3.5, 1.2, -18.5], "#c9932e", 6); P.lamp(root, [X + sd * 4.5, 0.3, -12], 2.2); }
+    return { stage: [X, 0.3, 0], ground: "#cdbb98" };
+  },
+  "medan-perang": (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#b8a078", "#957a58", 24); P.ring(root, [X, 0, 0], ["#8a7a5a", "#7a6a4a", "#9a8a6a"], 100, 12, 4, 18, 22);
+    for (const [x, z, ry] of [[-14, -18, 0.3], [-20, -26, 0.1], [16, -22, -0.3], [22, -32, -0.1]] as const) P.warTent(root, [X + x, 0, z], "#d8c8a0", ry);
+    const fl = [[-8, -10, "#d23b35"], [9, -12, "#2f5fa8"], [-3, -28, "#d23b35"], [5, -34, "#2f5fa8"]] as const;
+    const bs = fl.map(([x, z, c]) => P.banner(root, [X + x, 0, z], c, 6));
+    for (const [x, z, s, sd] of [[-6, -6, 0.7, 1], [7, -5, 0.6, 2], [2, -16, 1, 3], [-12, -9, 0.8, 4]] as const) P.rock(root, [X + x, 0, z], s, sd, "#7d7468");
+    for (let i = 0; i < 4; i++) root.add(mesh(new THREE.IcosahedronGeometry(1, 2), "#6f6a66", [X - 30 + i * 22, 6 + i * 2, -80 - i * 6], { scale: [8, 10, 8], shadow: false }));
+    P.fortWall(root, [X, 0, -60], 70, 9);
+    return { stage: [X, 0, 0], ground: "#b8a078", tick: (t) => bs.forEach((b) => b.tick(t)) };
+  },
+  pelabuhan: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#c9b48a", "#a8957a", 25); P.sea(root, [X, 0, -10], 340, 220);
+    P.pier(root, [X + 6, 0, -10], 30, 5);
+    P.sailShip(root, [X - 4, 0, -24], 0.05, 0.85);
+    for (const [x, z, s] of [[-3, -4, 0.9], [-4.2, -4.5, 0.7], [4, -5, 1], [5, -3.6, 0.6]] as const) P.crate(root, [X + x, 0, z], s);
+    P.home(root, [X - 14, 0, -4], "#d9c8a6", "#7a5a3a", 8, 6, 4, 0.4); P.home(root, [X + 15, 0, -3], "#e0cfae", "#9c4a36", 7, 6, 3.6, -0.4);
+    P.boat(root, [X + 12, 0, -14], 0.3, 1);
+    return { stage: [X, 0, 0], ground: "#c9b48a" };
+  },
+  candi: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#9cbf6a", "#7a9e50", 26); P.ring(root, [X, 0, 0], ["#5f8f4a", "#6f9f56"], 120, 12, 4, 26, 30);
+    P.temple(root, [X, 0, -32], 1.2);
+    root.add(mesh(new THREE.PlaneGeometry(3.4, 22), "#a8a092", [X, 0.02, -12], { rot: [-Math.PI / 2, 0, 0], shadow: false }));
+    for (const [x, z, s, sd] of [[-12, -10, 1.1, 1], [12, -12, 1, 2], [-20, -26, 1.3, 3], [21, -28, 1.2, 4]] as const) roundTree(root, [X + x, 0, z], s, sd);
+    for (const [x, z] of [[-3, -7], [3, -7]] as const) root.add(mesh(new THREE.BoxGeometry(1.2, 1.8, 1.2), "#8f8a7c", [X + x, 0.9, z]));
+    return { stage: [X, 0, 0], up: 6, ground: "#9cbf6a" };
+  },
+  menara: (root, X) => {
+    P.patch(root, [X, 0, 0], 199, "#a8a092", "#8f877a", 27); P.ring(root, [X, 0, 0], ["#6c7a5a", "#5f6f4f"], 110);
+    P.fortWall(root, [X - 6, 0, -8], 40, 6);
+    P.tower(root, [X + 7, 0, -9], 16);
+    const ts = [[-3.5, -6], [3, -6.5]].map(([x, z]) => P.torchPost(root, [X + x, 0, z]));
+    for (const [x, z, s, sd] of [[-30, -60, 1.4, 1], [26, -70, 1.6, 2]] as const) roundTree(root, [X + x, 0, z], s, sd, "#3f6f3a");
+    return { stage: [X, 0, 0], up: 4, ground: "#a8a092", tick: (t) => ts.forEach((o) => o.tick(t)) };
+  },
 };
+
 
 export const PLACE_IDS = Object.keys(B) as PlaceId[];
 /** bangun hanya lokasi yang dipakai cerita; kembalikan peta lokasi */
