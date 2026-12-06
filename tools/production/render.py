@@ -99,11 +99,12 @@ PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/ne
 PIPER_DIR = os.path.expanduser('~/.cache/neo-voices')
 PIPER_MODEL = os.path.join(PIPER_DIR, 'id_ID-news_tts-medium.onnx')
 # geser nada (semiton, formant dijaga) dari suara dasar (wanita, ±255 Hz)
-NAT_SEMI = {'natural-wanita': 0, 'natural-tegas': 0, 'natural-pria': -7.6}
+NAT_SEMI = {'natural-wanita': 0, 'natural-tegas': 0, 'natural-pria': -6.5, 'natural-pria-tegas': -6.5}
 # suara pria: formant ikut diturunkan ±8% agar warna suara lebih berat (bukan sekadar wanita bernada rendah)
-NAT_FORMANT = {'natural-wanita': 1.0, 'natural-tegas': 1.0, 'natural-pria': 0.92}
+NAT_FORMANT = {'natural-wanita': 1.0, 'natural-tegas': 1.0, 'natural-pria': 0.9, 'natural-pria-tegas': 0.9}
 # TEGAS: tempo lebih cepat, nada stabil (sedikit variasi), jeda pendek, artikulasi lebih menonjol
-NAT_STYLE = {'natural-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'silence': 0.22, 'presence': 2.5}}
+NAT_STYLE = {'natural-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'silence': 0.22, 'presence': 2.5},
+             'natural-pria-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'silence': 0.22, 'presence': 3}}
 NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
 NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
 NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
@@ -193,7 +194,7 @@ def tts(text, a, out_wav):
         if note not in TTS_NOTES:
             TTS_NOTES.append(note)
             log(note)
-        a = {**a, 'voice': 'wanita' if a.get('voice') == 'natural-wanita' else 'pria'}
+        a = {**a, 'voice': 'wanita' if a.get('voice') in ('natural-wanita', 'natural-tegas') else 'pria'}
     TTS_USED.add('espeak')
     voice = a.get('voice', 'pria')
     voice = voice if voice in PITCH else 'pria'

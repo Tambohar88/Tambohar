@@ -13,7 +13,6 @@ export const ENGINE = {
 export const VOICES: { id: VoiceId; label: string; desc: string }[] = [
   { id: 'natural-tegas', label: 'Wanita · Tegas', desc: 'Disarankan untuk Shorts – suara natural yang lebih cepat, mantap & jelas (gaya pembawa berita)' },
   { id: 'natural-wanita', label: 'Wanita · Natural', desc: 'Suara neural (Piper, id_ID news_tts) – lembut, jernih & mirip orang sungguhan' },
-  { id: 'natural-pria', label: 'Pria · Natural', desc: 'Suara neural (Piper) – nada diturunkan dari suara dasar wanita' },
   { id: 'pria', label: 'Pria · Klasik', desc: 'MBROLA id1 – suara sintetis lama (robotik)' },
   { id: 'wanita', label: 'Wanita · Klasik', desc: 'MBROLA id1 dengan nada & formant dinaikkan (robotik)' },
 ]
