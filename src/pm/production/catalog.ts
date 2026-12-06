@@ -11,8 +11,9 @@ export const ENGINE = {
 }
 
 export const VOICES: { id: VoiceId; label: string; desc: string }[] = [
-  { id: 'natural-pria', label: 'Pria · Natural', desc: 'Suara neural (Piper) – jelas & tidak robotik; nada diturunkan dari suara dasar wanita' },
-  { id: 'natural-wanita', label: 'Wanita · Natural', desc: 'Suara neural (Piper, id_ID news_tts) – paling jernih & alami' },
+  { id: 'natural-tegas', label: 'Wanita · Tegas', desc: 'Disarankan untuk Shorts – suara natural yang lebih cepat, mantap & jelas (gaya pembawa berita)' },
+  { id: 'natural-wanita', label: 'Wanita · Natural', desc: 'Suara neural (Piper, id_ID news_tts) – lembut, jernih & mirip orang sungguhan' },
+  { id: 'natural-pria', label: 'Pria · Natural', desc: 'Suara neural (Piper) – nada diturunkan dari suara dasar wanita' },
   { id: 'pria', label: 'Pria · Klasik', desc: 'MBROLA id1 – suara sintetis lama (robotik)' },
   { id: 'wanita', label: 'Wanita · Klasik', desc: 'MBROLA id1 dengan nada & formant dinaikkan (robotik)' },
 ]
@@ -31,13 +32,13 @@ export const RATE_MAX = 1.5
 /** kata per detik mesin TTS pada kecepatan ×1 (diukur dari eSpeak NG 150 kpm) */
 export const TTS_WPS = 2.4
 
-export const DEFAULT_AUDIO: AudioSettings = { voice: 'natural-pria', rate: 1, pitch: 'normal', intonation: 'normal' }
+export const DEFAULT_AUDIO: AudioSettings = { voice: 'natural-tegas', rate: 1, pitch: 'normal', intonation: 'normal' }
 
 export function audioSettingsOf(p: { audioSettings?: AudioSettings }): AudioSettings {
   const a = p.audioSettings
   if (!a) return { ...DEFAULT_AUDIO }
   return {
-    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'natural-pria',
+    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'natural-tegas',
     rate: clampRate(a.rate),
     pitch: PITCHES.some((x) => x.id === a.pitch) ? a.pitch : 'normal',
     intonation: INTONATIONS.some((x) => x.id === a.intonation) ? a.intonation : 'normal',

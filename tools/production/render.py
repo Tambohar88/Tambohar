@@ -99,9 +99,11 @@ PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/ne
 PIPER_DIR = os.path.expanduser('~/.cache/neo-voices')
 PIPER_MODEL = os.path.join(PIPER_DIR, 'id_ID-news_tts-medium.onnx')
 # geser nada (semiton, formant dijaga) dari suara dasar (wanita, ±255 Hz)
-NAT_SEMI = {'natural-wanita': 0, 'natural-pria': -7.6}
+NAT_SEMI = {'natural-wanita': 0, 'natural-tegas': -1.2, 'natural-pria': -7.6}
 # suara pria: formant ikut diturunkan ±8% agar warna suara lebih berat (bukan sekadar wanita bernada rendah)
-NAT_FORMANT = {'natural-wanita': 1.0, 'natural-pria': 0.92}
+NAT_FORMANT = {'natural-wanita': 1.0, 'natural-tegas': 1.0, 'natural-pria': 0.92}
+# TEGAS: tempo lebih cepat, nada stabil (sedikit variasi), jeda pendek, artikulasi lebih menonjol
+NAT_STYLE = {'natural-tegas': {'speed': 1.12, 'noise': 0.5, 'noise_w': 0.55, 'silence': 0.18, 'presence': 4}}
 NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
 NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
 NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
@@ -151,18 +153,21 @@ def piper_ready():
 def tts_natural(text, a, out_wav):
     voice = a.get('voice')
     semi = NAT_SEMI[voice] + NAT_PITCH.get(a.get('pitch', 'normal'), 0)
-    rate = min(1.5, max(0.7, float(a.get('rate', 1) or 1))) * NAT_SPEED
-    noise = NAT_NOISE.get(a.get('intonation', 'normal'), 0.667)
+    sty = NAT_STYLE.get(voice, {})
+    rate = min(1.5, max(0.7, float(a.get('rate', 1) or 1))) * NAT_SPEED * sty.get('speed', 1)
+    noise = NAT_NOISE.get(a.get('intonation', 'normal'), 0.667) * (sty.get('noise', 0.667) / 0.667)
     words = clean_text(text)
     if not words:
         raise RuntimeError('teks kosong')
     raw = out_wav + '.raw.wav'
     r = subprocess.run([sys.executable, '-m', 'piper', '-m', PIPER_MODEL, '-c', PIPER_MODEL + '.json', '-f', raw,
-                        '--length-scale', f'{1 / rate:.3f}', '--noise-scale', f'{noise:.3f}', '--sentence-silence', '0.25'],
+                        '--length-scale', f'{1 / rate:.3f}', '--noise-scale', f'{noise:.3f}', '--noise-w-scale', str(sty.get('noise_w', 0.8)), '--sentence-silence', str(sty.get('silence', 0.3))],
                        input=words.encode(), capture_output=True)
     if r.returncode != 0 or not os.path.exists(raw):
         raise RuntimeError('Piper gagal: ' + r.stderr.decode(errors='ignore')[-200:])
-    af = 'highpass=f=70,lowpass=f=9000,acompressor=threshold=0.1:ratio=3:attack=5:release=80,volume=1.6'
+    # olah suara ala rekaman studio: hangat (220 Hz), jelas (3,2 kHz), desis "s" diredam, kompresi halus
+    af = (f"highpass=f=75,equalizer=f=220:t=q:w=1:g=2,equalizer=f=3200:t=q:w=1.2:g={sty.get('presence', 2)},equalizer=f=7500:t=q:w=1:g=-2,"
+          f"deesser=i=0.4,acompressor=threshold=0.12:ratio={3 if sty else 2.2}:attack=6:release=100:makeup={2 if sty else 1.8},alimiter=limit=0.89")
     if semi:
         af = f'rubberband=pitch={2 ** (semi / 12):.5f}:formant=preserved,' + af
     k = NAT_FORMANT[voice]
