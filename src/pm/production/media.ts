@@ -5,7 +5,7 @@
  */
 import { claudeUse } from '../ai/runtime'
 import { MAX_UPLOAD, music as musicOf, UPLOAD_TYPES } from './catalog'
-import type { MediaRef, MusicId } from './types'
+import type { MediaRef, MusicId, OwnVoice } from './types'
 
 interface AssetsNS {
   upload(b: Blob, o?: { type?: string }): Promise<{ id: string; url: string; sizeBytes: number; contentType: string }>
@@ -49,6 +49,89 @@ export async function uploadSceneMedia(file: File): Promise<MediaRef> {
   try {
     const r = await a.upload(file, { type: file.type })
     return { assetId: r.id, type, name: file.name.slice(0, 80) || 'media', sizeBytes: r.sizeBytes, contentType: r.contentType }
+  } catch (e) {
+    throw new Error(errMsg((e as { code?: string })?.code))
+  }
+}
+
+const AUDIO_EXT = /\.(m4a|mp3|wav|aac|caf|ogg|opus|webm|mp4)$/i
+
+/**
+ * Penyimpanan artifact hanya menerima gambar/video (bukan audio). Rekaman suara dibungkus jadi video
+ * MP4/WebM kecil (layar hitam 2 fps + audio asli) di perangkat – diputar ulang real-time (selama durasi rekaman).
+ */
+async function audioToVideo(buf: AudioBuffer, onProgress?: (p: number) => void): Promise<Blob> {
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+  const ac = new AC()
+  await ac.resume().catch(() => {})
+  const dest = ac.createMediaStreamDestination()
+  const src = ac.createBufferSource()
+  src.buffer = buf
+  src.connect(dest)
+  const cv = document.createElement('canvas')
+  cv.width = 64
+  cv.height = 64
+  const g = cv.getContext('2d')!
+  const paint = () => { g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64) }
+  paint()
+  const stream = new MediaStream([...cv.captureStream(2).getVideoTracks(), ...dest.stream.getAudioTracks()])
+  const mime = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m))
+  if (!mime) throw new Error('Perangkat ini tidak bisa mengemas rekaman. Coba dari Safari iPhone terbaru.')
+  const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 160_000, videoBitsPerSecond: 50_000 })
+  const chunks: Blob[] = []
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+  const done = new Promise<Blob>((res) => (rec.onstop = () => res(new Blob(chunks, { type: mime.split(';')[0] }))))
+  rec.start(1000)
+  const t0 = ac.currentTime
+  src.start()
+  const tick = window.setInterval(() => { paint(); onProgress?.(Math.min(1, (ac.currentTime - t0) / buf.duration)) }, 500)
+  await new Promise<void>((r) => (src.onended = () => r()))
+  await new Promise((r) => setTimeout(r, 400))
+  window.clearInterval(tick)
+  rec.stop()
+  const out = await done
+  stream.getTracks().forEach((t) => t.stop())
+  ac.close().catch(() => {})
+  return out
+}
+
+/** unggah rekaman suara sendiri (Memo Suara iPhone m4a, mp3, wav…) sebagai narasi video */
+export async function uploadVoiceRecording(file: File, onProgress?: (text: string) => void): Promise<OwnVoice> {
+  if (!(file.type.startsWith('audio/') || AUDIO_EXT.test(file.name))) throw new Error('Pilih file rekaman suara (m4a dari Memo Suara, mp3 atau wav).')
+  if (file.size > MAX_UPLOAD) throw new Error(errMsg('too_large'))
+  const a = await assetsNS()
+  if (!a) throw new Error('Unggah hanya tersedia di claude.ai untuk pemilik/editor artifact.')
+  onProgress?.('Membaca rekaman…')
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+  const ac = new AC()
+  let buf: AudioBuffer
+  try {
+    buf = await ac.decodeAudioData(await file.arrayBuffer())
+  } catch {
+    throw new Error('Rekaman tidak bisa dibaca. Gunakan m4a (Memo Suara), mp3 atau wav.')
+  } finally {
+    ac.close().catch(() => {})
+  }
+  if (buf.duration < 2) throw new Error('Rekaman terlalu pendek.')
+  if (buf.duration > 15 * 60) throw new Error('Rekaman maksimal 15 menit.')
+  const durationSec = Math.round(buf.duration * 10) / 10
+  const name = file.name.slice(0, 80) || 'rekaman'
+  // 1) coba simpan apa adanya (kualitas asli)
+  try {
+    onProgress?.('Mengunggah…')
+    const r = await a.upload(file, { type: file.type || 'audio/mp4' })
+    return { assetId: r.id, name, sizeBytes: r.sizeBytes, contentType: r.contentType, durationSec }
+  } catch (e) {
+    const code = (e as { code?: string })?.code
+    if (code !== 'unsupported_type' && code !== 'invalid_argument') throw new Error(errMsg(code))
+  }
+  // 2) penyimpanan menolak audio → bungkus jadi video (audio tetap utuh)
+  const blob = await audioToVideo(buf, (p) => onProgress?.(`Mengemas rekaman… ${Math.round(p * 100)}%`))
+  if (blob.size > MAX_UPLOAD) throw new Error(errMsg('too_large'))
+  onProgress?.('Mengunggah…')
+  try {
+    const r = await a.upload(blob, { type: blob.type })
+    return { assetId: r.id, name, sizeBytes: r.sizeBytes, contentType: r.contentType, durationSec }
   } catch (e) {
     throw new Error(errMsg((e as { code?: string })?.code))
   }

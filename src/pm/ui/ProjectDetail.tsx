@@ -21,6 +21,14 @@ export function ProjectDetail({ id }: { id: string }) {
   useEffect(() => {
     if (p && openDept === null) setOpenDept(p.tasks.find((t) => t.status !== 'approved')?.dept ?? p.tasks[0]?.dept ?? null)
   }, [p, openDept])
+  // permintaan membuka tugas tertentu (mis. Studio Video setelah Kartun 3D Otomatis dengan rekaman sendiri)
+  const focus = usePM((s) => s.focusDept)
+  useEffect(() => {
+    if (!p || !focus || !p.tasks.some((t) => t.dept === focus)) return
+    pm.set({ focusDept: null })
+    setOpenDept(focus)
+    setTimeout(() => document.querySelector(`[data-task="${focus}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+  }, [p, focus])
   if (!p) return <div className="pm-empty">Proyek tidak ditemukan (mungkin sudah dihapus).</div>
 
   const prog = progressOf(p)

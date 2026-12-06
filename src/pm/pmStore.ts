@@ -56,6 +56,8 @@ export interface PMState {
   /** STEP 11: pekerjaan produksi audio/video */
   production: ProductionJob[]
   prodView: { id?: string }
+  /** tugas yang dibuka otomatis saat proyek dibuka (sekali pakai) */
+  focusDept: DeptId | null
   /** STEP 8: Departemen Riset */
   research: ResearchRequest[]
   researchView: { mode: 'list' | 'create' | 'detail'; id?: string; prefill?: Partial<ResearchInput> }
@@ -84,6 +86,7 @@ let state: PMState = {
   researchView: { mode: 'list' },
   production: [],
   prodView: {},
+  focusDept: null,
   posts: [],
   accounts: {},
   postView: { mode: 'queue' },
@@ -1138,7 +1141,7 @@ function videoForJob(plan: VideoPlan) {
  * Kartun 3D Otomatis: cukup JUDUL → Claude menulis cerita + menyutradarai setiap adegan (dunia, lokasi,
  * kamera, tokoh, ekspresi, label) → pekerjaan render 9:16 langsung masuk antrean. Tanpa memilih apa pun.
  */
-export async function createKartunKilat(title: string, sec: number, idea = '', onText?: (t: string) => void): Promise<string> {
+export async function createKartunKilat(title: string, sec: number, idea = '', onText?: (t: string) => void, ownVoice = false): Promise<string> {
   const name = title.trim().slice(0, 80)
   if (!name) throw new Error('Tulis judul videonya dulu.')
   const provider = textProvider()
@@ -1169,10 +1172,17 @@ export async function createKartunKilat(title: string, sec: number, idea = '', o
         key: 'k' + (i + 1), label: i === 0 ? 'Hook 3 detik' : s.label, narration: s.narration, subtitle: '', duration: i === 0 ? HOOK_SEC : Math.max(2.5, +(s.narration.split(/\s+/).length / TTS_WPS + 0.4).toFixed(1)),
         transition: 'potong', include: true, media: null, k3d: s.k3d,
       })),
-      settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: 'none', musicVolume: 25, voice: true, style: 'kartun3d', kartun: { world: story.world, topic: story.topic, hookA: story.hookA, hookB: story.hookB } },
+      settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: 'none', musicVolume: 25, voice: true, style: 'kartun3d', kartun: { world: story.world, topic: story.topic, hookA: story.hookA, hookB: story.hookB }, ...(ownVoice ? { voiceSource: 'rekaman' as const, ownVoice: null } : {}) },
       updatedAt: Date.now(),
     }
     await saveVideoPlan(pid, plan, 'Rencana video Kartun 3D disusun otomatis')
+    if (ownVoice) {
+      // suara sendiri: naskah sudah jadi → pengguna merekam & mengunggah di Studio Video, lalu menekan Render
+      pm.set({ focusDept: 'editing' })
+      openProject(pid)
+      notify('Cerita siap – rekam naskahnya lalu unggah di Studio Video')
+      return pid
+    }
     const id = await createProduction('video', pid, { title: name, audio: { ...DEFAULT_AUDIO }, plan })
     openProduction(id)
     return id

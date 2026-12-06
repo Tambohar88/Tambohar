@@ -10,6 +10,7 @@ export function KilatCard() {
   const [idea, setIdea] = useState('')
   const [more, setMore] = useState(false)
   const [sec, setSec] = useState<number>(60)
+  const [own, setOwn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [words, setWords] = useState(0)
   const [err, setErr] = useState('')
@@ -18,7 +19,7 @@ export function KilatCard() {
     setBusy(true)
     setWords(0)
     try {
-      await createKartunKilat(title, sec, idea, (t) => setWords(t.split(/\s+/).length))
+      await createKartunKilat(title, sec, idea, (t) => setWords(t.split(/\s+/).length), own)
       setTitle('')
       setIdea('')
     } catch (e) {
@@ -46,6 +47,14 @@ export function KilatCard() {
         </div>
         <button className="pm-btn ghost sm" onClick={() => setMore(!more)} disabled={busy}>{more ? 'Tutup catatan' : '+ Catatan (opsional)'}</button>
       </div>
+      <div className="kilat-row sm">
+        <span className="pm-muted">Suara narasi:</span>
+        <div className="pm-choices">
+          <button className={'pm-choice sm' + (!own ? ' on' : '')} disabled={busy} onClick={() => setOwn(false)} data-kilat-voice="ai">Suara AI (Wanita Tegas)</button>
+          <button className={'pm-choice sm' + (own ? ' on' : '')} disabled={busy} onClick={() => setOwn(true)} data-kilat-voice="rekaman">Rekaman saya 🎙️</button>
+        </div>
+      </div>
+      {own && <small className="pm-muted" data-kilat-own-info>Setelah cerita jadi, NEO menampilkan naskahnya: rekam dengan Memo Suara iPhone, unggah, lalu tekan Render.</small>}
       <small className="pm-muted" data-kilat-info>Durasi {durLabel(sec)} · 3 detik pertama otomatis jadi HOOK (judul besar + kalimat pemancing) · perkiraan render oleh Claude ±{renderMinutes(sec)} menit{sec > 60 ? ' (YouTube Shorts, Reels & TikTok menerima sampai 3 menit)' : ''}.</small>
       {more && <textarea value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Opsional: arah cerita, mis. dibuat lucu, tokohnya anak sekolah…" maxLength={600} rows={2} disabled={busy} data-kilat-idea />}
       {busy && <div className="kilat-busy" data-kilat-busy>Claude sedang menulis cerita & menyutradarai adegan… {words ? `(${words} kata)` : ''}</div>}

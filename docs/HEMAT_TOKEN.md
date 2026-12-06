@@ -18,6 +18,8 @@ Aturan: jangan baca file/dokumen lain, jangan tampilkan isi dokumen, jangan liha
 (`npm ci` di `neo/tools/kartun`, sekali per container) dan merender dunia 3D + tokoh NEO dari data adegan – jangan menulis kode animasi.
 Render lebih lama (±27 dtk kerja per 1 dtk video; video 3 menit ±80 menit → pakai `hemat.py wait`). Butuh Chromium headless (Playwright) di container.
 
+**Rekaman suara sendiri** (`video.settings.voiceSource == "rekaman"`, `ownVoice.assetId`): `hemat.py render` meminta `read_asset` id rekaman (file video/audio) → `media/<id>.<ext>` seperti klip adegan; rekaman dipotong otomatis per adegan pada jeda.
+
 **Suara natural** (`audio.voice` = `natural-tegas`/`natural-wanita`/`natural-pria-tegas`/`natural-pria`): render.py memasang `piper-tts` (PyPI) dan mengunduh model id_ID news_tts sekali per container (rilis GitHub sherpa-onnx, cadangan Hugging Face) ke `~/.cache/neo-voices`. Bila gagal (jaringan), otomatis memakai eSpeak/MBROLA dan menulis peringatan – laporkan apa adanya.
 
 ## Riset web (koleksi `research`)

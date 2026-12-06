@@ -5,7 +5,7 @@ import { sceneSlots } from '../visual/scenes'
 import type { DeptId, Project, ResultDoc } from '../types'
 import { audioSettingsOf, defaultVideoSettings, MUSIC, RESOLUTIONS, FORMATS, transition, transitionFromText, TRANSITIONS, TTS_WPS, VOICES, PITCHES, INTONATIONS } from './catalog'
 import { sanitizeKartun } from './kartun'
-import type { AudioSettings, ProdFile, ProdResult, VideoPlan, VideoScene, VideoSettings, VoSegment } from './types'
+import type { OwnVoice, AudioSettings, ProdFile, ProdResult, VideoPlan, VideoScene, VideoSettings, VoSegment } from './types'
 
 const r1 = (x: number) => Math.round(x * 10) / 10
 const half = (x: number) => Math.max(1.5, Math.round(x * 2) / 2)
@@ -135,6 +135,7 @@ export function checkPlan(plan: VideoPlan): string | null {
   if (!inc.length) return 'Sertakan minimal satu adegan.'
   if (!plan.settings.formats.length) return 'Pilih minimal satu format (9:16 atau 16:9).'
   if (inc.some((s) => !(s.duration >= 1 && s.duration <= 120))) return 'Durasi tiap adegan harus 1–120 detik.'
+  if (plan.settings.voice && plan.settings.voiceSource === 'rekaman' && !plan.settings.ownVoice) return 'Unggah rekaman suara Anda dulu (atau pilih Suara AI).'
   if (!plan.settings.voice && !inc.some((s) => s.media) && !plan.settings.subtitles && plan.settings.music === 'none')
     return 'Video akan kosong: aktifkan voice over, subtitle, musik, atau tambahkan klip.'
   return null
@@ -158,7 +159,13 @@ export function sanitizeSettings(s: VideoSettings): VideoSettings {
     musicVolume: Math.max(0, Math.min(100, Math.round(s.musicVolume))),
     voice: !!s.voice,
     ...(s.style === 'kartun3d' ? { style: 'kartun3d' as const, kartun: sanitizeKartun(s.kartun) } : {}),
+    ...(s.voiceSource === 'rekaman' ? { voiceSource: 'rekaman' as const, ownVoice: cleanOwnVoice(s.ownVoice) } : {}),
   }
+}
+function cleanOwnVoice(o: unknown): OwnVoice | null {
+  const x = (o ?? {}) as Record<string, unknown>
+  if (typeof x.assetId !== 'string' || !/^[a-f0-9]{32}$/.test(x.assetId)) return null
+  return { assetId: x.assetId, name: String(x.name ?? 'rekaman').slice(0, 80), sizeBytes: Number(x.sizeBytes) || 0, contentType: String(x.contentType ?? '').slice(0, 60), durationSec: Math.max(0, Number(x.durationSec) || 0) }
 }
 
 export const validTransition = (t: string) => TRANSITIONS.some((x) => x.id === t)

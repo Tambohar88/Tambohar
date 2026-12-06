@@ -56,6 +56,9 @@ def cmd_render(job_path, media_dir=None):
     if job.get('kind') == 'video':
         need = [s['media']['assetId'] for s in (job.get('video') or {}).get('scenes', [])
                 if (s.get('media') or {}).get('assetId')]
+        ov = ((job.get('video') or {}).get('settings') or {}).get('ownVoice') or {}
+        if ov.get('assetId'):
+            need.append(ov['assetId'])
         have = os.listdir(media_dir) if media_dir and os.path.isdir(media_dir) else []
         miss = [a for a in need if not any(f.startswith(a) for f in have)]
         if miss:

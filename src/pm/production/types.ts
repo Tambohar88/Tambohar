@@ -76,6 +76,18 @@ export interface VideoSettings {
   /** gaya visual: standar (klip/gambar + kartu teks) atau kartun3d (dunia 3D + tokoh NEO) */
   style?: VideoStyle
   kartun?: KartunSettings
+  /** sumber narasi: suara AI (bawaan) atau rekaman suara pengguna sendiri */
+  voiceSource?: 'ai' | 'rekaman'
+  /** rekaman naskah utuh (dipotong otomatis per adegan saat render) */
+  ownVoice?: OwnVoice | null
+}
+
+export interface OwnVoice {
+  assetId: string
+  name: string
+  sizeBytes: number
+  contentType: string
+  durationSec: number
 }
 
 /** rencana edit yang disimpan di proyek (bisa diubah kapan saja sebelum dirender) */

@@ -108,7 +108,7 @@ NAT_STYLE = {'natural-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'si
 NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
 NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
 NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
-TTS_USED, TTS_NOTES = set(), []
+TTS_USED, TTS_NOTES, USED_OWN = set(), [], []
 _PIPER = {'ok': None}
 
 
@@ -544,6 +544,77 @@ def info_text(job, a, dur):
             f"Durasi: {dur:.1f} dtk\nMesin TTS: {tts_label()}\nDibuat: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
 
 
+# ---- REKAMAN SUARA SENDIRI: satu rekaman naskah utuh → dipotong per adegan pada jeda ----
+def find_media(media_dir, asset_id):
+    for f in os.listdir(media_dir) if media_dir and os.path.isdir(media_dir) else []:
+        if f.startswith(asset_id):
+            return os.path.join(media_dir, f)
+    return None
+
+
+def split_own_voice(src, narrations, tmp):
+    """potong rekaman pada jeda terdekat dengan posisi yang diharapkan (berdasarkan jumlah kata tiap adegan).
+    Mengembalikan [(wav, durasi)] sebanyak adegan."""
+    full = os.path.join(tmp, 'own.wav')
+    # suara asli: hanya bersihkan dengung rendah & desis ringan, samakan kerasnya
+    sh(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-af', 'highpass=f=80,afftdn=nf=-30,loudnorm=I=-16:TP=-1.5:LRA=11',
+        '-ar', str(SR), '-ac', '1', '-c:a', 'pcm_s16le', full])
+    x = read_wav(full)
+    hop = int(SR * 0.02)
+    nfr = len(x) // hop
+    if nfr < 10:
+        raise RuntimeError('rekaman suara terlalu pendek')
+    rms = np.sqrt(np.mean(x[: nfr * hop].reshape(nfr, hop) ** 2, axis=1) + 1e-12)
+    thr = max(0.008, 0.12 * float(np.percentile(rms, 95)))
+    on = rms > thr
+    idx = np.nonzero(on)[0]
+    if not len(idx):
+        raise RuntimeError('rekaman suara tidak berisi suara')
+    a0, b0 = int(idx[0]), int(idx[-1]) + 1
+    runs, k = [], a0
+    while k < b0:  # jeda di dalam ucapan
+        if not on[k]:
+            j = k
+            while j < b0 and not on[j]:
+                j += 1
+            if j - k >= 10:  # ≥ 0,2 dtk
+                runs.append(((k + j) / 2, j - k))
+            k = j
+        else:
+            k += 1
+    n = len(narrations)
+    words = [max(1, len(clean_text(t).split())) for t in narrations]
+    cum = np.cumsum(words) / sum(words)
+    span = b0 - a0
+    cuts, last = [], a0
+    for i in range(n - 1):
+        tgt = a0 + span * cum[i]
+        best, bs = None, 1e9
+        for c, ln in runs:
+            if c <= last + 15 or c >= b0 - 15 * (n - 1 - i):
+                continue
+            sc = abs(c - tgt) / span - 0.35 * min(ln, 50) / 50
+            if sc < bs:
+                best, bs = c, sc
+        c = best if best is not None and abs(best - tgt) < span * 0.25 else max(last + 15, tgt)
+        cuts.append(c)
+        last = c
+    bounds = [a0] + cuts + [b0]
+    out = []
+    for i in range(n):
+        s0, s1 = int(bounds[i]), int(bounds[i + 1])
+        seg_on = np.nonzero(on[s0:s1])[0]
+        if len(seg_on):
+            s1 = s0 + int(seg_on[-1]) + 1
+            s0 = s0 + int(seg_on[0])
+        y = x[max(0, s0 * hop - int(0.06 * SR)): min(len(x), s1 * hop + int(0.12 * SR))]
+        f = os.path.join(tmp, f'own{i}.wav')
+        write_wav(f, y)
+        out.append((f, len(y) / SR))
+    log(f'Rekaman suara sendiri: {len(x) / SR:.1f} dtk → {n} bagian ({len(runs)} jeda terdeteksi)')
+    return out
+
+
 def run_video(job, media_dir, outdir, tmp):
     v = job.get('video') or {}
     st = v.get('settings') or {}
@@ -557,10 +628,23 @@ def run_video(job, media_dir, outdir, tmp):
         scenes = [dict(s, transition='potong') for s in scenes]
     # 1) VO per adegan + durasi akhir adegan
     plan, warnings = [], []
+    own = None
+    ov = st.get('ownVoice') or {}
+    if use_voice and ov.get('assetId'):
+        src = find_media(media_dir, ov['assetId'])
+        if not src:
+            raise RuntimeError('rekaman suara belum diunduh ke folder media')
+        spoken = [i for i, s in enumerate(scenes) if clean_text(s.get('narration', ''))]
+        parts = split_own_voice(src, [scenes[i]['narration'] for i in spoken], tmp)
+        own = {i: parts[k] for k, i in enumerate(spoken)}
+        USED_OWN.append(1)
     for i, s in enumerate(scenes):
         tr_next = XFADE.get(scenes[i + 1].get('transition', 'fade'), XFADE['fade']) if i + 1 < len(scenes) else ('fade', 0)
         vo, vd = None, 0.0
-        if use_voice and clean_text(s.get('narration', '')):
+        if own is not None:
+            if i in own:
+                vo, vd = own[i]
+        elif use_voice and clean_text(s.get('narration', '')):
             vo = os.path.join(tmp, f'vo{i}.wav')
             vd = tts(s['narration'], a, vo)
         want = max(1.0, float(s.get('duration') or 3))
@@ -719,7 +803,7 @@ def run_video(job, media_dir, outdir, tmp):
     timeline = [{'key': p['scene'].get('key', str(i)), 'label': p['scene'].get('label', ''), 'start': round(p['start'], 2), 'end': round(p['start'] + p['dur'], 2)} for i, p in enumerate(plan)]
     for w in warnings:
         log('⚠ ' + w)
-    engines = (['Kartun 3D NEO (Remotion + three.js)'] if kartun3d else [ENGINE_VIDEO]) + ([tts_label()] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
+    engines = (['Kartun 3D NEO (Remotion + three.js)'] if kartun3d else [ENGINE_VIDEO]) + (['Rekaman suara sendiri (dipotong otomatis per adegan)'] if USED_OWN else [tts_label()] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
     return files, round(total, 2), timeline, engines, warnings
 
 

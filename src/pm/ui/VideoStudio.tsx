@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../components/ui/icons'
 import { checkPlan, planOf, rebuildPlan, scenesFromSources, timeline } from '../production/build'
 import { dims, ENGINE, FORMATS, fmtBytes, MUSIC, RESOLUTIONS, TRANSITIONS } from '../production/catalog'
-import { blobUrl, playMusicPreview, uploadSceneMedia } from '../production/media'
+import { blobUrl, playMusicPreview, uploadSceneMedia, uploadVoiceRecording } from '../production/media'
 import type { TransitionId, VideoPlan, VideoScene, VideoSettings } from '../production/types'
 import { mmss } from '../script/estimate'
 import { createProduction, notify, saveVideoPlan, usePM } from '../pmStore'
@@ -12,6 +12,59 @@ import { PlanPreview } from './PlanPreview'
 import { JobPanel, RenderHow } from './ProdShared'
 import { ACTS, autoK3d, CAMS, MOODS, PLACES, resolveWorld, ROLES, sanitizeKartun, TAG_COLORS, WORLD_PICKS, WORLDS } from '../production/kartun'
 import type { CastMember, K3dScene } from '../production/kartun'
+
+/** narasi dari rekaman suara pengguna: baca naskah → rekam (Memo Suara) → unggah; dipotong per adegan saat render */
+function OwnVoicePanel({ plan, locked, onChange }: { plan: VideoPlan; locked: boolean; onChange: (o: VideoSettings['ownVoice']) => void }) {
+  const [busy, setBusy] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const ov = plan.settings.ownVoice
+  const lines = plan.scenes.filter((s) => s.include && s.narration.trim())
+  const words = lines.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)
+  const pick = async (f?: File) => {
+    if (!f) return
+    try {
+      const o = await uploadVoiceRecording(f, setBusy)
+      onChange(o)
+      notify('Rekaman suara tersimpan')
+    } catch (e) {
+      notify((e as Error).message, 'err')
+    } finally {
+      setBusy('')
+      if (file.current) file.current.value = ''
+    }
+  }
+  const copy = () => navigator.clipboard?.writeText(lines.map((s) => s.narration).join('\n\n')).then(() => notify('Naskah disalin'), () => {})
+  return (
+    <div className="ov-panel" data-own-voice>
+      <b>🎙️ Narasi dengan suara Anda sendiri</b>
+      <ol className="ov-steps">
+        <li>Buka <b>Memo Suara</b> di iPhone, rekam naskah di bawah dari awal sampai akhir.</li>
+        <li>Beri <b>jeda ±1 detik</b> setiap pindah nomor (adegan) – NEO memotong rekaman di jeda itu.</li>
+        <li>Bagikan rekaman → <b>Simpan ke File</b>, lalu unggah di sini.</li>
+      </ol>
+      <div className="ov-script" data-own-script>
+        {lines.map((s, i) => (
+          <p key={s.key}><span>{i + 1}</span>{s.narration}</p>
+        ))}
+      </div>
+      <small className="pm-muted">{lines.length} adegan · {words} kata · ±{Math.round(words / 2.3)} dtk bila dibaca santai</small>
+      <div className="ov-actions">
+        <button className="pm-btn sm" onClick={copy}><Icon name="copy" size={13} /> Salin naskah</button>
+        <input ref={file} type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" hidden onChange={(e) => pick(e.target.files?.[0])} data-own-input />
+        <button className="pm-btn sm primary" disabled={locked || !!busy} onClick={() => file.current?.click()} data-own-upload>
+          <Icon name="upload" size={13} /> {busy || (ov ? 'Ganti rekaman' : 'Unggah rekaman')}
+        </button>
+      </div>
+      {ov && (
+        <div className="ov-file" data-own-file>
+          <span>✅ {ov.name} · {ov.durationSec.toFixed(1)} dtk · {fmtBytes(ov.sizeBytes)}</span>
+          <audio controls preload="none" src={blobUrl(ov.assetId)} />
+          {!locked && <button className="pm-btn ghost sm" onClick={() => onChange(null)} data-own-remove>Lepas</button>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** pengaturan adegan Kartun 3D: lokasi, kamera, cahaya, tokoh, label */
 function K3dEditor({ k, auto, onChange, locked }: { k: K3dScene; auto: boolean; onChange: (k: K3dScene | undefined) => void; locked: boolean }) {
@@ -364,7 +417,17 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
           )}
           <small className="pm-muted">{ENGINE.music}. Volume otomatis turun saat narasi berbicara.</small>
         </div>
-        {plan.settings.voice && <VoiceControls value={a} onChange={setA} disabled={locked} />}
+        {plan.settings.voice && (
+          <div className="pm-field" data-voice-source>
+            <span>Suara narasi</span>
+            <div className="pm-choices">
+              <button className={'pm-choice sm' + (plan.settings.voiceSource !== 'rekaman' ? ' on' : '')} disabled={locked} onClick={() => set({ voiceSource: 'ai', ownVoice: null })} data-voice-src="ai">Suara AI</button>
+              <button className={'pm-choice sm' + (plan.settings.voiceSource === 'rekaman' ? ' on' : '')} disabled={locked} onClick={() => set({ voiceSource: 'rekaman' })} data-voice-src="rekaman">Rekaman saya 🎙️</button>
+            </div>
+          </div>
+        )}
+        {plan.settings.voice && plan.settings.voiceSource === 'rekaman' && <OwnVoicePanel plan={plan} locked={locked} onChange={(o) => set({ ownVoice: o })} />}
+        {plan.settings.voice && plan.settings.voiceSource !== 'rekaman' && <VoiceControls value={a} onChange={setA} disabled={locked} />}
       </div>
 
       <div className="vd-timeline" aria-label="Linimasa" data-timeline>

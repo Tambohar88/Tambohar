@@ -727,3 +727,12 @@
 .kilat textarea { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(8, 12, 28, 0.7); color: #fff; font-size: 16px; resize: vertical; }
 .kilat-busy { color: #9ff0ff; font-size: 13.5px; animation: kilatPulse 1.4s ease-in-out infinite; }
 @keyframes kilatPulse { 50% { opacity: 0.55; } }
+
+/* Narasi rekaman sendiri */
+.ov-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255, 196, 60, 0.35); background: rgba(255, 196, 60, 0.06); }
+.ov-steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 13.5px; }
+.ov-script { max-height: 260px; overflow: auto; display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(8, 12, 28, 0.7); font-size: 15px; line-height: 1.5; }
+.ov-script p { margin: 0; display: flex; gap: 8px; }
+.ov-script span { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffd36b; color: #1c0609; font-weight: 800; font-size: 12px; display: grid; place-items: center; margin-top: 2px; }
+.ov-actions, .ov-file { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ov-file audio { height: 34px; max-width: 100%; }
