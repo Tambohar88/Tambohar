@@ -58,3 +58,29 @@ Aplikasi mengekstrak `voice.mp3` langsung dari ZIP untuk tombol **Unduh MP3**; W
 - File tanpa `assetId` 32 heks, peran atau format tak dikenal **dibuang**; pemutar menampilkan "file tidak ditemukan" bila aset terhapus.
 - Semua teks dari dokumen ditampilkan sebagai teks biasa.
 - Hapus pekerjaan di Pustaka Produksi bisa sekaligus menghapus file hasilnya (tindakan pengguna, tidak bisa dibatalkan).
+
+## Unggah YouTube (terjadwal) – dijalankan Claude
+
+NEO **tidak** memegang token. Pengguna mengisi `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` sendiri di pengaturan
+environment Claude (bukan di chat, bukan di halaman). Alat: `tools/production/youtube.py` (stdlib Python, API resmi YouTube Data v3).
+Jangan pernah mencetak, menyalin, atau menulis nilai kredensial/token ke mana pun.
+
+### Cek koneksi ("Cek koneksi YouTube NEO AI STUDIO …")
+1. `python3 tools/production/youtube.py check` → JSON `{state:"ready", channelId, channelTitle, checkedAt}` atau `{state:"error", detail, checkedAt}`.
+2. `db_get accounts/youtube` → `db_write` merge `{oauth:<JSON di atas>}` (dengan `ifVersion` bila dokumen ada; bila belum ada tulis
+   `{schema:1, id:"youtube", handle:<channelTitle>, note:"", updatedAt, oauth}`).
+3. Laporkan ke pengguna: nama kanal, atau alasan gagal + langkah perbaikan dari `detail`.
+
+### Unggah posting ("Unggah YouTube NEO AI STUDIO … posts/<id>")
+1. `db_get posts/<id>`. Syarat (dicek juga oleh skrip): `platform=="youtube"`, `status=="uploading"`, `approvedAt` & `approvedHash` ada,
+   `youtube` kosong (tidak pernah unggah dua kali). Simpan isi dokumen persis ke `post.json`.
+2. `python3 tools/production/youtube.py plan post.json` – periksa rencana (privat + `publishAt`, atau langsung sesuai privasi).
+   Gagal → `db_write` merge `{status:"failed", error:<alasan>, approvedHash:null, updatedAt, log:[…, {at, action:"failed", note}]}`.
+3. Unduh video `media.assetId` dengan `read_asset` (bagian 4 MiB, gabungkan, cek sha256) → `video.mp4`. Ambil 1 bingkai dengan ffmpeg dan **lihat** – pastikan video yang benar.
+4. `python3 tools/production/youtube.py upload post.json video.mp4` → JSON hasil yang **dibaca ulang dari YouTube**.
+5. Tulis hasil (`db_write` merge dengan `ifVersion`):
+   - berhasil: `{status:<"scheduled"|"published" dari JSON>, publishedUrl:url, error:null, updatedAt,
+     youtube:{videoId, privacy, publishAt, uploadedAt, warning}, log:[…, {at, action:status, note:"videoId …"}]}`
+   - gagal: `{status:"failed", error, approvedHash:null, updatedAt, log:[…, {at, action:"failed", note:error}]}`
+6. Laporkan apa adanya: tautan, jadwal tayang menurut YouTube, dan `warning` bila ada (mis. terkunci privat karena proyek API belum diaudit).
+   Jangan pernah menyatakan terjadwal/tayang bila JSON tidak menyatakannya.

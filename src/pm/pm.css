@@ -761,3 +761,6 @@
 .sb-empty { border-style: dashed; }
 .sb-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 10px; background: rgba(120, 140, 255, 0.08); font-size: 13px; }
 #vo-panel { scroll-margin-top: 12px; }
+.so-ytplan { padding: 8px 10px; border-radius: 10px; background: rgba(60, 200, 240, 0.1); font-size: 13px; }
+.so-ytplan.warn { background: rgba(255, 176, 60, 0.14); }
+.so-ytdone { padding: 8px 10px; border-radius: 10px; background: rgba(60, 200, 240, 0.12); font-size: 13px; }

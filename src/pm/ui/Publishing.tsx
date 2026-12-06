@@ -3,11 +3,13 @@ import { Icon } from '../../components/ui/icons'
 import { fmtBytes } from '../production/catalog'
 import { blobUrl, saveAsset } from '../production/media'
 import {
-  approvePost, cancelPost, deletePost, editPost, markManual, notify, openProject, pm, publishPost, refreshPostFromPack, reopenPost, revisePost, saveAccount, usePM,
+  approvePost, cancelPost, cancelQueuedUpload, deletePost, editPost, markManual, notify, openProject, pm, publishPost, refreshPostFromPack, reopenPost, revisePost, saveAccount, usePM,
 } from '../pmStore'
 import { ACTION_LABEL, CONNECT_GUIDE, fmtWhen, fromLocalInput, LIMITS, POST_STATUS, social, SOCIAL, toLocalInput, YT_CATEGORIES, ytCategory } from '../social/catalog'
 import { captionWithTags, checkContent, normTags, postHash } from '../social/pack'
 import { publishBlocker, publisherStatus } from '../social/publish'
+import { youtubeCommand, youtubePlan } from '../social/youtube'
+import { ARTIFACT_SLUG } from '../research/catalog'
 import type { PostContent, PostStatus, SocialPlatform, SocialPost } from '../social/types'
 import { videoOptions } from '../social/videos'
 import { copyText } from './ProdShared'
@@ -164,7 +166,8 @@ function PostDetail({ x }: { x: SocialPost }) {
   const st = publisherStatus(x.platform)
   const hashOk = !!x.approvedHash && x.approvedHash === postHash(x)
   const blocker = publishBlocker(x)
-  const done = x.status === 'published' || x.status === 'manual'
+  const done = x.status === 'published' || x.status === 'manual' || x.status === 'scheduled'
+  const yt = x.platform === 'youtube' ? youtubePlan(x) : null
   const canDecide = ['pending', 'revise', 'failed'].includes(x.status)
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true)
@@ -230,8 +233,9 @@ function PostDetail({ x }: { x: SocialPost }) {
           {mode === 'view' && x.status === 'approved' && (
             <div className="so-publish" data-publish-box>
               <div className="so-approved"><Icon name="check" size={14} /> Disetujui {x.approvedAt ? new Date(x.approvedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''} · sidik isi {hashOk ? 'cocok' : 'BERUBAH'}</div>
+              {yt && <div className={'so-ytplan' + (yt.mode === 'too-soon' || yt.mode === 'past' ? ' warn' : '')} data-yt-plan={yt.mode}>📅 {yt.text}</div>}
               <button className="pm-btn primary big" disabled={busy} onClick={() => run(() => publishPost(x.id))} data-publish>
-                <Icon name="upload" size={16} /> Unggah via API resmi
+                <Icon name="upload" size={16} /> {yt ? (yt.mode === 'scheduled' ? 'Kirim ke YouTube (terjadwal)' : 'Kirim ke YouTube') : 'Unggah via API resmi'}
               </button>
               {blocker && <div className="pm-error warn" data-blocker>{blocker}</div>}
               {st.state !== 'ready' && <ConnectGuide p={x.platform} />}
@@ -259,9 +263,30 @@ function PostDetail({ x }: { x: SocialPost }) {
             </div>
           )}
 
+          {mode === 'view' && x.status === 'uploading' && x.platform === 'youtube' && (
+            <div className="so-publish" data-yt-queued>
+              <div className="so-approved"><Icon name="upload" size={14} /> Di antrean unggah YouTube – <b>menunggu Claude</b>. Belum ada apa pun di YouTube sampai Claude melaporkan hasilnya di sini.</div>
+              <small className="pm-muted">{yt?.text}</small>
+              <div className="pm-row wrap">
+                <button className="pm-btn primary" onClick={() => copyText(youtubeCommand(ARTIFACT_SLUG, x))} data-yt-command><Icon name="copy" size={14} /> Salin perintah untuk Claude</button>
+                <button className="pm-btn ghost" disabled={busy} onClick={() => run(() => cancelQueuedUpload(x.id))} data-yt-unqueue>Tarik dari antrean</button>
+              </div>
+              <small className="pm-muted">Tempel perintah itu di chat Claude. Claude mengunggah video sebagai privat + jadwal tayang, lalu memeriksa hasilnya langsung di YouTube.</small>
+            </div>
+          )}
+
+          {x.status === 'scheduled' && x.youtube && (
+            <div className="so-ytdone" data-yt-scheduled>
+              📅 YouTube akan menayangkan otomatis pada <b>{fmtWhen(x.youtube.publishAt)}</b> (saat ini privat). Ubah/batalkan jadwal di YouTube Studio.
+            </div>
+          )}
+          {x.youtube?.warning && <div className="pm-error warn" data-yt-warning>⚠ {x.youtube.warning}</div>}
+          {x.status === 'published' && x.youtube && x.youtube.privacy !== 'public' && !x.youtube.warning && (
+            <div className="so-ytdone" data-yt-privacy>Video di YouTube berstatus <b>{x.youtube.privacy === 'unlisted' ? 'tidak publik (unlisted)' : 'privat'}</b>.</div>
+          )}
           {done && x.publishedUrl && (
             <div className="so-done" data-done>
-              <Icon name="check" size={14} /> {x.status === 'manual' ? 'Diunggah manual oleh Anda' : 'Terunggah lewat API'}:{' '}
+              <Icon name="check" size={14} /> {x.status === 'manual' ? 'Diunggah manual oleh Anda' : x.status === 'scheduled' ? 'Terunggah ke YouTube (terjadwal)' : 'Terunggah lewat API'}:{' '}
               <a href={x.publishedUrl} target="_blank" rel="noreferrer">{x.publishedUrl}</a>
             </div>
           )}
@@ -310,7 +335,7 @@ function PostCard({ x }: { x: SocialPost }) {
 const FILTERS: { id: 'todo' | 'approved' | 'done' | 'cancelled' | 'all'; label: string; has: PostStatus[] }[] = [
   { id: 'todo', label: 'Perlu keputusan', has: ['pending', 'revise', 'failed'] },
   { id: 'approved', label: 'Disetujui', has: ['approved', 'uploading'] },
-  { id: 'done', label: 'Terunggah', has: ['published', 'manual'] },
+  { id: 'done', label: 'Terunggah', has: ['scheduled', 'published', 'manual'] },
   { id: 'cancelled', label: 'Dibatalkan', has: ['cancelled'] },
   { id: 'all', label: 'Semua', has: [] },
 ]
@@ -424,7 +449,7 @@ function Accounts() {
     <div className="so-accounts" data-accounts>
       <div className="pm-note">
         <Icon name="lock" size={13} /> Aplikasi ini <b>tidak pernah meminta atau menyimpan password</b> media sosial. Unggah otomatis hanya lewat API resmi + OAuth melalui server perantara.
-        Saat ini belum ada server perantara yang terpasang, jadi semua platform berstatus <b>NOT CONNECTED</b> – posting tetap bisa disiapkan, disetujui, lalu diunggah manual.
+        <b>YouTube</b> diunggah oleh Claude memakai OAuth yang Anda simpan di environment Claude (bukan di halaman ini) – ikuti panduan di bawah. Instagram & TikTok belum tersambung: posting tetap bisa disiapkan, disetujui, lalu diunggah manual.
       </div>
       {SOCIAL.map((s) => {
         const st = publisherStatus(s.id)
@@ -441,7 +466,10 @@ function Accounts() {
               <input value={val} onChange={(e) => setDraft({ ...draft, [s.id]: e.target.value })} placeholder={s.id === 'youtube' ? 'Nama kanal tujuan' : '@akun tujuan'} autoComplete="off" aria-label={`Akun tujuan ${s.label}`} data-account-input={s.id} />
               <button className="pm-btn sm" disabled={val.trim() === cur} onClick={() => act(() => saveAccount(s.id, val))} data-save-account={s.id}>Simpan</button>
             </div>
-            <ConnectGuide p={s.id} />
+            {s.id === 'youtube' && (
+              <button className="pm-btn sm" onClick={() => copyText(youtubeCommand(ARTIFACT_SLUG))} data-yt-check><Icon name="copy" size={13} /> Salin perintah "Cek koneksi YouTube"</button>
+            )}
+            <ConnectGuide p={s.id} open={s.id === 'youtube' && st.state !== 'ready'} />
           </section>
         )
       })}

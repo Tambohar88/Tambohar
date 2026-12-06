@@ -30,7 +30,8 @@ import { TTS_WPS as PROD_TTS_WPS } from './production/catalog'
 import { deleteAsset } from './production/media'
 import { isSocialProject, social, socialOf } from './social/catalog'
 import { buildSocialPrompt, contentFromPack, packToText, parsePack, postHash, SECTION_LABEL as SOCIAL_LABEL } from './social/pack'
-import { publishBlocker, publisher, publisherStatus } from './social/publish'
+import { publishBlocker, publisher, publisherStatus, registerPublisher } from './social/publish'
+import { youtubePlan, youtubeQueuePublisher } from './social/youtube'
 import type { PostAction, PostContent, PostMedia, SocialAccount, SocialPack, SocialPlatform, SocialPost, SocialSection } from './social/types'
 import type { ContentTypeId, DeptId, HistoryEntry, PlatformId, Project, ProjectStatus, ResultDoc, ResultVersion, Task, TaskStatus } from './types'
 
@@ -988,7 +989,7 @@ async function patchPost(id: string, patch: Partial<SocialPost>, action: PostAct
   return x
 }
 
-const FINAL: SocialPost['status'][] = ['published', 'manual', 'uploading']
+const FINAL: SocialPost['status'][] = ['published', 'manual', 'uploading', 'scheduled']
 
 /** edit isi/akun/media/jadwal – persetujuan sebelumnya GUGUR (kembali menunggu persetujuan) */
 export async function editPost(id: string, patch: Partial<Pick<SocialPost, 'content' | 'account' | 'media' | 'scheduledAt'>>, note?: string) {
@@ -1049,7 +1050,8 @@ export async function deletePost(id: string) {
 export async function publishPost(id: string): Promise<boolean> {
   const cur = findPost(id)
   if (!cur) return false
-  const block = publishBlocker(cur)
+  const plan = cur.platform === 'youtube' ? youtubePlan(cur) : null
+  const block = publishBlocker(cur) ?? (plan && (plan.mode === 'too-soon' || plan.mode === 'past') ? plan.text : null)
   if (block) {
     await patchPost(id, { error: block }, 'upload_blocked', block)
     notify(block, 'err')
@@ -1058,7 +1060,14 @@ export async function publishPost(id: string): Promise<boolean> {
   const pub = publisher(cur.platform)!
   await patchPost(id, { status: 'uploading', error: null }, 'upload_started', publisherStatus(cur.platform).detail)
   try {
-    const { url } = await pub.publish(cur, new AbortController().signal)
+    const res = await pub.publish(cur, new AbortController().signal)
+    if ('queued' in res) {
+      // unggah dijalankan Claude dari antrean – hasil (URL asli dari platform) ditulis Claude ke posting ini
+      await patchPost(id, { status: 'uploading', error: null }, 'queued', plan?.text)
+      notify('Dikirim ke antrean unggah – salin perintah untuk Claude')
+      return true
+    }
+    const url = res.url
     if (!/^https:\/\//.test(url)) throw new Error('Platform tidak mengembalikan URL posting.')
     await patchPost(id, { status: 'published', publishedUrl: url }, 'published', url)
     notify('Terunggah lewat API resmi')
@@ -1069,6 +1078,14 @@ export async function publishPost(id: string): Promise<boolean> {
     notify(msg, 'err')
     return false
   }
+}
+
+/** tarik kembali dari antrean unggah – hanya selama Claude belum mengunggah (status masih uploading, belum ada video) */
+export async function cancelQueuedUpload(id: string) {
+  const cur = findPost(id)
+  if (!cur || cur.status !== 'uploading' || cur.youtube) return
+  await patchPost(id, { status: 'approved' }, 'queue_cancelled')
+  notify('Antrean unggah dibatalkan')
 }
 
 /** pengguna mengunggah sendiri lewat aplikasi platform → catat tautannya (bukan klaim unggah otomatis) */
@@ -1109,7 +1126,8 @@ export async function refreshPostFromPack(id: string) {
 
 /** akun tujuan per platform – hanya nama/handle (tanpa password/token) */
 export async function saveAccount(platform: SocialPlatform, handle: string, note = '') {
-  const a: SocialAccount = { schema: 1, id: platform, handle: handle.trim().slice(0, 120), note: note.trim().slice(0, 300), updatedAt: Date.now() }
+  // hasil pemeriksaan OAuth oleh Claude dipertahankan (bukan isian pengguna)
+  const a: SocialAccount = { schema: 1, id: platform, handle: handle.trim().slice(0, 120), note: note.trim().slice(0, 300), updatedAt: Date.now(), oauth: state.accounts[platform]?.oauth ?? null }
   pm.set({ accounts: { ...state.accounts, [platform]: a } })
   await write((r) => r.saveAccount(a))
   notify(`Akun tujuan ${social(platform).label} disimpan`)
@@ -1287,3 +1305,6 @@ export async function createKartunKilat(title: string, sec: number, idea = '', o
     pm.set({ running: r })
   }
 }
+
+// YouTube: unggah lewat antrean Claude (token OAuth hanya di environment Claude, tidak di halaman)
+registerPublisher(youtubeQueuePublisher(() => state.accounts.youtube))

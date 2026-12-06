@@ -41,11 +41,11 @@ export interface SocialPack {
 
 export type SocialSection = 'all' | 'youtube' | 'instagram' | 'tiktok' | 'thumbnails'
 
-export type PostStatus = 'pending' | 'revise' | 'approved' | 'cancelled' | 'uploading' | 'published' | 'failed' | 'manual'
+export type PostStatus = 'pending' | 'revise' | 'approved' | 'cancelled' | 'uploading' | 'scheduled' | 'published' | 'failed' | 'manual'
 
 export type PostAction =
   | 'created' | 'edited' | 'approved' | 'revise' | 'cancelled' | 'reopened' | 'rescheduled'
-  | 'upload_blocked' | 'upload_started' | 'published' | 'failed' | 'manual'
+  | 'upload_blocked' | 'upload_started' | 'queued' | 'queue_cancelled' | 'scheduled' | 'published' | 'failed' | 'manual'
 
 export interface PostLog {
   at: number
@@ -96,9 +96,31 @@ export interface SocialPost {
   packV?: number | null
   publishedUrl?: string | null
   error?: string | null
+  /** hasil unggah YouTube oleh Claude (API resmi): id video, jadwal tayang yang DIKONFIRMASI YouTube */
+  youtube?: YoutubeUpload | null
   log: PostLog[]
   createdAt: number
   updatedAt: number
+}
+
+export interface YoutubeUpload {
+  videoId: string
+  /** status privasi menurut YouTube setelah unggah */
+  privacy: 'private' | 'unlisted' | 'public'
+  /** jadwal tayang menurut YouTube (ms) – null bila langsung/ tanpa jadwal */
+  publishAt: number | null
+  uploadedAt: number
+  /** peringatan dari pemeriksaan ulang di YouTube (mis. terkunci privat karena proyek API belum diaudit) */
+  warning?: string | null
+}
+
+/** status sambungan OAuth yang DIPERIKSA Claude ke API resmi (bukan isian pengguna; tanpa token) */
+export interface OAuthCheck {
+  state: 'ready' | 'error'
+  channelId?: string
+  channelTitle?: string
+  detail?: string
+  checkedAt: number
 }
 
 /** akun tujuan per platform (hanya nama/handle; tidak ada password atau token di sini) */
@@ -108,4 +130,5 @@ export interface SocialAccount {
   handle: string
   note: string
   updatedAt: number
+  oauth?: OAuthCheck | null
 }

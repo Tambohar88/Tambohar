@@ -17,8 +17,9 @@ import type { SocialPlatform, SocialPost } from './types'
 export interface Publisher {
   platform: SocialPlatform
   status(): ProviderStatus
-  /** unggah via API resmi; mengembalikan URL posting yang benar-benar dibuat platform */
-  publish(post: SocialPost, signal: AbortSignal): Promise<{ url: string }>
+  /** unggah via API resmi; mengembalikan URL posting yang benar-benar dibuat platform,
+   *  atau { queued: true } bila unggah dijalankan Claude dari antrean (hasil ditulis Claude ke posting) */
+  publish(post: SocialPost, signal: AbortSignal): Promise<{ url: string } | { queued: true }>
 }
 
 const registry = new Map<SocialPlatform, Publisher>()

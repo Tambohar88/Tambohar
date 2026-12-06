@@ -49,7 +49,8 @@ export const POST_STATUS: Record<PostStatus, { label: string; color: string }> =
   revise: { label: 'Perlu revisi', color: '#ff8a3c' },
   approved: { label: 'Disetujui', color: '#a43cff' },
   cancelled: { label: 'Dibatalkan', color: '#7d8299' },
-  uploading: { label: 'Mengunggah', color: '#1f8bff' },
+  uploading: { label: 'Menunggu Claude mengunggah', color: '#1f8bff' },
+  scheduled: { label: 'Terjadwal di YouTube', color: '#3cc8f0' },
   published: { label: 'Terunggah (API)', color: '#3cf08a' },
   failed: { label: 'Unggah gagal', color: '#ff6b7d' },
   manual: { label: 'Diunggah manual', color: '#3cf08a' },
@@ -68,19 +69,36 @@ export const ACTION_LABEL: Record<string, string> = {
   published: 'Terunggah',
   failed: 'Unggah gagal',
   manual: 'Ditandai diunggah manual',
+  queued: 'Dikirim ke antrean unggah – menunggu Claude',
+  queue_cancelled: 'Antrean unggah dibatalkan',
+  scheduled: 'Terunggah ke YouTube – terjadwal tayang otomatis',
 }
 
 /** langkah resmi menghubungkan akun (OAuth) – ditampilkan saat NOT CONNECTED */
 export const CONNECT_GUIDE: Record<SocialPlatform, { needs: string[]; steps: string[]; notes: string[]; docs: string }> = {
   youtube: {
-    needs: ['Akun Google pemilik kanal', 'Proyek Google Cloud dengan YouTube Data API v3 aktif', 'OAuth client + layar persetujuan OAuth (scope youtube.upload)', 'Server perantara untuk menyimpan token & client secret'],
-    steps: [
-      'Buat proyek di Google Cloud Console → aktifkan "YouTube Data API v3".',
-      'Atur OAuth consent screen, buat OAuth Client ID (Web), tambahkan URL redirect server perantara.',
-      'Login lewat OAuth dari server perantara → izinkan scope youtube.upload (bukan password).',
-      'Server menyimpan refresh token secara aman, lalu mengunggah dengan videos.insert (upload resumable) setelah posting di-APPROVE.',
+    needs: [
+      'Akun Google pemilik kanal YouTube',
+      'Proyek Google Cloud (gratis) dengan "YouTube Data API v3" aktif',
+      'OAuth Client ID tipe "Web application" + layar persetujuan OAuth',
+      'Refresh token dari OAuth Playground Google (Anda login sendiri, tanpa password ke NEO)',
     ],
-    notes: ['Proyek API yang belum lolos audit Google hanya bisa mengunggah video sebagai privat.', 'Kuota API harian terbatas; satu unggahan memakai kuota besar.'],
+    steps: [
+      'Buka console.cloud.google.com → buat proyek baru (mis. "NEO Upload") → menu "APIs & Services" → "Library" → cari "YouTube Data API v3" → Enable.',
+      '"OAuth consent screen" / "Google Auth Platform" → User type: External → isi nama aplikasi & email Anda → di "Audience" tekan "Publish app" (status In production, agar token tidak kedaluwarsa 7 hari).',
+      '"Credentials" → Create credentials → OAuth client ID → Web application → Authorized redirect URI: https://developers.google.com/oauthplayground → Create. Simpan Client ID & Client secret (jangan dikirim ke chat).',
+      'Buka developers.google.com/oauthplayground → ikon ⚙️ → centang "Use your own OAuth credentials" → isi Client ID & secret.',
+      'Di kotak scope ketik: https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly → Authorize APIs → login akun kanal → layar "Google hasn’t verified this app": Advanced → Go to … → Allow.',
+      'Tekan "Exchange authorization code for tokens" → salin Refresh token.',
+      'Di aplikasi Claude: menu environment sesi (judul sesi) → Edit → Environment variables → isi YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN. Ketiganya HANYA diisi di sana – jangan ditempel ke chat.',
+      'Mulai sesi Claude baru lalu kirim perintah "Cek koneksi YouTube NEO". Claude memeriksa ke API resmi; bila berhasil status di sini menjadi CONNECTED + nama kanal.',
+    ],
+    notes: [
+      'NEO tidak pernah melihat password atau token. Token hanya ada di environment Claude dan dipakai Claude untuk unggah (videos.insert, upload resumable) setelah posting Anda APPROVE & kirim.',
+      'Video diunggah sebagai PRIVAT dengan jadwal tayang → YouTube sendiri yang mempublikasikan tepat waktu, walau NEO & Claude tidak aktif.',
+      'Proyek Google yang belum diaudit bisa dibatasi: video terkunci privat dan jadwal tayang tidak berlaku. Claude memeriksa hasilnya di YouTube & melaporkannya apa adanya; audit bisa diajukan lewat formulir YouTube API.',
+      'Kuota gratis harian terbatas (beberapa unggahan per hari).',
+    ],
     docs: 'https://developers.google.com/youtube/v3/docs/videos/insert',
   },
   instagram: {
