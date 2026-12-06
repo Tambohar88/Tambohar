@@ -54,7 +54,7 @@ function camFor(cam: CamId, P: Place, lead: number, n: number, seed: number): { 
     case "naik":
       return { from: { pos: add(S, [0.3, 1.1, 6.5]), look: add(S, [0, 1.5, 0]), fov: 38 }, to: { pos: add(S, [0.3, 6 + up * 0.6, 13]), look: add(S, [0, 2 + up, -24]), fov: 40 }, cInf: 0 };
     case "ekstrim":
-      return { from: { pos: add(S, [lead + 0.12 * side, 1.62, 2.1]), look: add(S, [lead, 1.6, 0]), fov: 25 }, to: { pos: add(S, [lead + 0.08 * side, 1.62, 1.85]), look: add(S, [lead, 1.6, 0]), fov: 24 }, cInf: 16, focus: add(S, [lead, 1.6, 0]) };
+      return { from: { pos: add(S, [lead + 0.12 * side, 1.58, 2.9]), look: add(S, [lead, 1.52, 0]), fov: 28 }, to: { pos: add(S, [lead + 0.08 * side, 1.58, 2.6]), look: add(S, [lead, 1.52, 0]), fov: 27 }, cInf: 16, focus: add(S, [lead, 1.6, 0]) };
     case "rendah":
       return { from: { pos: add(S, [1.1 * side, 0.32, 5.4 + spread * 0.6]), look: add(S, [0, 2.1 + up * 0.3, 0]), fov: 42 }, to: { pos: add(S, [0.7 * side, 0.36, 4.7 + spread * 0.6]), look: add(S, [0, 2.2 + up * 0.3, 0]), fov: 42 }, cInf: 5, focus: add(S, [lead, 1.5, 0]) };
     case "tinggi":
@@ -70,7 +70,7 @@ function camFor(cam: CamId, P: Place, lead: number, n: number, seed: number): { 
     case "tilt":
       return { from: { pos: add(S, [0.6 * side, 1.3, 6.5]), look: add(S, [0, 0.2, 0]), fov: 40 }, to: { pos: add(S, [0.6 * side, 1.3, 6.5]), look: add(S, [0, 5 + up, -16]), fov: 40 }, cInf: 0 };
     case "bahu":
-      return { from: { pos: add(S, [1.35, 1.8, 4.9]), look: add(S, [lead, 1.5, -1.2]), fov: 34 }, to: { pos: add(S, [1.2, 1.78, 4.6]), look: add(S, [lead, 1.5, -1.2]), fov: 33 }, cInf: 9, focus: add(S, [lead, 1.5, -1.2]) };
+      return { from: { pos: add(S, [0.6, 1.78, 5.0]), look: add(S, [-0.12, 1.45, -1.2]), fov: 34 }, to: { pos: add(S, [0.52, 1.75, 4.7]), look: add(S, [-0.12, 1.45, -1.2]), fov: 33 }, cInf: 9, focus: add(S, [0, 1.5, -1.2]) };
     case "lebar":
     default:
       { const far = n === 0 ? 12 : 0;
@@ -169,7 +169,7 @@ const makeStory = (p: NeoStoryProps): Story => {
       k.cast.forEach((c, i) => {
         let x0 = S[0] + (n > 1 ? (i - (n - 1) / 2) * 1.1 : 0), z0 = S[2] - (i % 2) * 0.5;
         let backI = back;
-        if (k.cam === "bahu" && n >= 2) { if (i === 0) { x0 = S[0]; z0 = S[2] - 1.2; } else if (i === 1) { x0 = S[0] + 0.85; z0 = S[2] + 2.5; backI = true; } else { x0 = S[0] + (i % 2 ? -1.6 : 1.6); z0 = S[2] - 2.2; } }
+        if (k.cam === "bahu" && n >= 2) { if (i === 0) { x0 = S[0]; z0 = S[2] - 1.2; } else if (i === 1) { x0 = S[0] + 0.78; z0 = S[2] + 2.6; backI = true; } else { x0 = S[0] + (i % 2 ? -1.6 : 1.6); z0 = S[2] - 2.2; } }
         const y0 = S[1];
         const expr: Face = c.act === "kaget" ? "shock" : MOOD[c.mood] ?? "neutral";
         if (c.who === "penguin") {
@@ -249,6 +249,8 @@ const Rain: React.FC<{ t: number; heavy: boolean }> = ({ t, heavy }) => (
     })}
   </>
 );
+/** latar dalam ruangan: hujan/badai cukup suasana gelap + kilat, tanpa titik hujan */
+const INDOOR = new Set(["ruang", "balairung"]);
 const FxLayer: React.FC<{ scenes: NeoStoryProps["scenes"] }> = ({ scenes }) => {
   const t = useCurrentFrame() / FPS;
   const sc = scenes.find((s) => t >= s.a && t < s.b);
@@ -258,8 +260,8 @@ const FxLayer: React.FC<{ scenes: NeoStoryProps["scenes"] }> = ({ scenes }) => {
   if (fx === "kabut")
     return (
       <AbsoluteFill style={{ opacity: fade }}>
-        <AbsoluteFill style={{ background: "rgba(222,228,238,0.22)" }} />
-        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(230,235,242,0) 30%, rgba(230,235,242,0.62) 72%, rgba(230,235,242,0.8))", transform: `translateX(${Math.sin(t * 0.3) * 40}px)` }} />
+        <AbsoluteFill style={{ background: "rgba(222,228,238,0.1)" }} />
+        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(230,235,242,0) 30%, rgba(230,235,242,0.4) 78%, rgba(230,235,242,0.58))", transform: `translateX(${Math.sin(t * 0.3) * 40}px)` }} />
       </AbsoluteFill>
     );
   if (fx === "malam")
@@ -275,8 +277,8 @@ const FxLayer: React.FC<{ scenes: NeoStoryProps["scenes"] }> = ({ scenes }) => {
   return (
     <AbsoluteFill style={{ opacity: fade }}>
       <AbsoluteFill style={{ background: heavy ? "linear-gradient(180deg, rgba(20,24,40,0.78), rgba(30,36,56,0.5))" : "rgba(40,52,76,0.38)", mixBlendMode: "multiply" }} />
-      <Rain t={t} heavy={heavy} />
-      {bolt && (
+      {!INDOOR.has(sc.k.place) && <Rain t={t} heavy={heavy} />}
+      {bolt && !INDOOR.has(sc.k.place) && (
         <svg width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
           <polyline points={`${560 + Math.round(ph * 4000) % 300},0 520,260 610,300 470,620 560,650 430,980`} fill="none" stroke="#fffbe6" strokeWidth={14} strokeLinejoin="round" />
         </svg>

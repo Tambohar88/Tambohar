@@ -237,9 +237,9 @@ export function drawTokoh(g: G, L: Look, o: DrawOpts) {
     g.beginPath(); g.moveTo(cx - headR * 0.8, cy0 + 40); g.lineTo(cx - headR * 0.85, cy0 - 70); g.lineTo(cx - headR * 0.42, cy0 - 20); g.lineTo(cx, cy0 - 95); g.lineTo(cx + headR * 0.42, cy0 - 20); g.lineTo(cx + headR * 0.85, cy0 - 70); g.lineTo(cx + headR * 0.8, cy0 + 40); g.closePath(); fillInk(g, "#f2c33a");
     for (const [x, c] of [[-0.45, "#e2453c"], [0, "#2f8fd0"], [0.45, "#2e9e4f"]] as const) circle(g, cx + headR * x, cy0 + 8, 13, c, 4);
   } else if (L.head === "helmet") {
-    g.beginPath(); g.arc(cx, hcy - headR * 0.05, headR * 1.06, Math.PI * 1.0, Math.PI * 2.0); g.closePath(); fillInk(g, "#9aa3ad");
-    rr(g, cx - headR * 1.12, hcy - headR * 0.12, headR * 2.24, headR * 0.2, 8); fillInk(g, "#7d858f");
-    line(g, [[cx, hcy - headR * 1.08], [cx, hcy - headR * 1.4]], 12, INKC); circle(g, cx, hcy - headR * 1.45, 16, "#d23b35", 5);
+    g.beginPath(); g.arc(cx, hcy - headR * 0.32, headR * 1.04, Math.PI * 1.0, Math.PI * 2.0); g.closePath(); fillInk(g, "#9aa3ad");
+    rr(g, cx - headR * 1.1, hcy - headR * 0.42, headR * 2.2, headR * 0.18, 8); fillInk(g, "#7d858f");
+    line(g, [[cx, hcy - headR * 1.34], [cx, hcy - headR * 1.62]], 12, INKC); circle(g, cx, hcy - headR * 1.67, 16, "#d23b35", 5);
   } else blangkon(g, cx, hcy - headR * 1.02, headR);
   if (!o.back) face(g, cx, hcy + headR * 0.08, headR, o.face, !!o.blink, skin, L.moustache, o.talk ?? 0);
   else if (L.head !== "helmet" && L.head !== "crown" && L.head !== "hair") { g.beginPath(); g.arc(cx, hcy + headR * 0.15, headR * 0.92, 0, Math.PI * 2); fillInk(g, "#8a4a24", 7); }

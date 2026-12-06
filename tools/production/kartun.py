@@ -262,9 +262,22 @@ def render(job, settings, plan, cues, mix_wav, total, out_mp4, log, vbr):
         log(f'efek suara dilewati: {e}')
         shutil.copy(mix_wav, audio)
         audio_ok = True
+    # pengawas: satu bagian kadang macet (SwiftShader, 0% CPU) → hentikan & render ulang bagian itu sekali
+    limit = max(900, step * 12)  # jauh di atas waktu normal (~1–3 dtk/bingkai)
     errs = []
-    for out, pr in procs:
-        _, err = pr.communicate()
+    for idx, (out, pr) in enumerate(procs):
+        cmd = pr.args
+        for attempt in range(2):
+            try:
+                _, err = pr.communicate(timeout=limit)
+            except subprocess.TimeoutExpired:
+                pr.kill(); pr.communicate()
+                err, pr.returncode = f'bagian {idx + 1} macet > {limit} dtk', 1
+            if pr.returncode == 0 and os.path.exists(out):
+                break
+            if attempt == 0:
+                log(f'bagian {idx + 1} gagal/macet – dirender ulang sekali')
+                pr = subprocess.Popen(cmd, cwd=KARTUN, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         if pr.returncode != 0 or not os.path.exists(out):
             errs.append((err or '').strip().splitlines()[-1:] or ['?'])
     if not audio_ok:
