@@ -13,19 +13,52 @@ import { JobPanel, RenderHow } from './ProdShared'
 import { ACTS, autoK3d, CAMS, MOODS, PLACES, resolveWorld, ROLES, sanitizeKartun, TAG_COLORS, WORLD_PICKS, WORLDS } from '../production/kartun'
 import type { CastMember, K3dScene } from '../production/kartun'
 
-/** narasi dari rekaman suara pengguna: baca naskah → rekam (Memo Suara) → unggah; dipotong per adegan saat render */
-function OwnVoicePanel({ plan, locked, onChange }: { plan: VideoPlan; locked: boolean; onChange: (o: VideoSettings['ownVoice']) => void }) {
+/** teks yang diucapkan saja: petunjuk [jeda], *tebal* dsb dibuang */
+export const voText = (t: string) => t.replace(/\[[^\]]*\]/g, ' ').replace(/[*_]/g, '').replace(/\s+([,.!?])/g, '$1').replace(/\s+/g, ' ').trim()
+
+/** salin ke papan klip; cadangan untuk Safari iPhone bila clipboard API ditolak */
+async function copyText(t: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(t)
+    return true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = t
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'
+    document.body.appendChild(ta)
+    ta.select()
+    ta.setSelectionRange(0, t.length)
+    let ok = false
+    try {
+      ok = document.execCommand('copy')
+    } catch {
+      ok = false
+    }
+    ta.remove()
+    return ok
+  }
+}
+
+/**
+ * Naskah Voice Over: teks narasi terpisah (siap disalin) + tombol unggah voice over sendiri.
+ * Rekaman yang diunggah otomatis dipakai sebagai narasi (dipotong per adegan saat render).
+ */
+function VoiceOverPanel({ plan, locked, onChange }: { plan: VideoPlan; locked: boolean; onChange: (p: Partial<VideoSettings>) => void }) {
   const [busy, setBusy] = useState('')
+  const [tips, setTips] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const ov = plan.settings.ownVoice
-  const lines = plan.scenes.filter((s) => s.include && s.narration.trim())
-  const words = lines.reduce((n, s) => n + s.narration.split(/\s+/).length, 0)
+  const own = plan.settings.voiceSource === 'rekaman'
+  const lines = plan.scenes.filter((s) => s.include && voText(s.narration)).map((s) => ({ key: s.key, label: s.label, text: voText(s.narration) }))
+  const all = lines.map((l) => l.text).join('\n\n')
+  const words = lines.reduce((n, l) => n + l.text.split(/\s+/).length, 0)
   const pick = async (f?: File) => {
     if (!f) return
     try {
       const o = await uploadVoiceRecording(f, setBusy)
-      onChange(o)
-      notify('Rekaman suara tersimpan')
+      onChange({ voice: true, voiceSource: 'rekaman', ownVoice: o })
+      notify('Voice over Anda tersimpan dan akan dipakai saat render')
     } catch (e) {
       notify((e as Error).message, 'err')
     } finally {
@@ -33,35 +66,53 @@ function OwnVoicePanel({ plan, locked, onChange }: { plan: VideoPlan; locked: bo
       if (file.current) file.current.value = ''
     }
   }
-  const copy = () => navigator.clipboard?.writeText(lines.map((s) => s.narration).join('\n\n')).then(() => notify('Naskah disalin'), () => {})
+  const copy = async (t: string, what: string) => {
+    if (await copyText(t)) notify(`${what} disalin`)
+    else notify('Gagal menyalin – tekan lama teksnya lalu pilih Salin', 'err')
+  }
   return (
-    <div className="ov-panel" data-own-voice>
-      <b>🎙️ Narasi dengan suara Anda sendiri</b>
-      <ol className="ov-steps">
-        <li>Buka <b>Memo Suara</b> di iPhone, rekam naskah di bawah dari awal sampai akhir.</li>
-        <li>Beri <b>jeda ±1 detik</b> setiap pindah nomor (adegan) – NEO memotong rekaman di jeda itu.</li>
-        <li>Bagikan rekaman → <b>Simpan ke File</b>, lalu unggah di sini.</li>
-      </ol>
-      <div className="ov-script" data-own-script>
-        {lines.map((s, i) => (
-          <p key={s.key}><span>{i + 1}</span>{s.narration}</p>
+    <div className="ov-panel" data-vo-panel>
+      <div className="ov-head">
+        <b>📝 Naskah Voice Over</b>
+        <button className="pm-btn sm" onClick={() => copy(all, 'Seluruh naskah')} data-vo-copy-all><Icon name="copy" size={13} /> Salin semua</button>
+      </div>
+      <small className="pm-muted">Hanya kalimat yang dibacakan (tanpa petunjuk adegan) · {lines.length} bagian · {words} kata · ±{Math.round(words / 2.3)} dtk dibaca santai</small>
+      <div className="ov-script" data-vo-script>
+        {lines.map((l, i) => (
+          <div className="ov-line" key={l.key} data-vo-line>
+            <span>{i + 1}</span>
+            <p>{l.text}</p>
+            <button className="pm-btn ghost sm" onClick={() => copy(l.text, `Bagian ${i + 1}`)} aria-label={`Salin bagian ${i + 1}`} data-vo-copy={i + 1}><Icon name="copy" size={12} /></button>
+          </div>
         ))}
       </div>
-      <small className="pm-muted">{lines.length} adegan · {words} kata · ±{Math.round(words / 2.3)} dtk bila dibaca santai</small>
-      <div className="ov-actions">
-        <button className="pm-btn sm" onClick={copy}><Icon name="copy" size={13} /> Salin naskah</button>
-        <input ref={file} type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" hidden onChange={(e) => pick(e.target.files?.[0])} data-own-input />
-        <button className="pm-btn sm primary" disabled={locked || !!busy} onClick={() => file.current?.click()} data-own-upload>
-          <Icon name="upload" size={13} /> {busy || (ov ? 'Ganti rekaman' : 'Unggah rekaman')}
-        </button>
-      </div>
-      {ov && (
-        <div className="ov-file" data-own-file>
-          <span>✅ {ov.name} · {ov.durationSec.toFixed(1)} dtk · {fmtBytes(ov.sizeBytes)}</span>
-          <audio controls preload="none" src={blobUrl(ov.assetId)} />
-          {!locked && <button className="pm-btn ghost sm" onClick={() => onChange(null)} data-own-remove>Lepas</button>}
+
+      <div className="ov-up">
+        <b>🎙️ Voice over sendiri</b>
+        <input ref={file} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.mp4,.mov" hidden onChange={(e) => pick(e.target.files?.[0])} data-own-input />
+        <div className="ov-actions">
+          <button className="pm-btn sm primary" disabled={locked || !!busy} onClick={() => file.current?.click()} data-own-upload>
+            <Icon name="upload" size={13} /> {busy || (ov ? 'Ganti voice over' : 'Upload voice over')}
+          </button>
+          <button className="pm-btn ghost sm" onClick={() => setTips(!tips)} data-vo-tips>{tips ? 'Tutup cara rekam' : 'Cara rekam'}</button>
         </div>
-      )}
+        {tips && (
+          <ol className="ov-steps">
+            <li>Salin naskah di atas, buka <b>Memo Suara</b> (atau aplikasi rekam lain) di iPhone.</li>
+            <li>Baca dari awal sampai akhir, beri <b>jeda ±1 detik</b> tiap pindah nomor – NEO memotong rekaman di jeda itu.</li>
+            <li>Bagikan rekaman → <b>Simpan ke File</b>, lalu tekan <b>Upload voice over</b>. MP3/M4A/WAV, 2 dtk–15 mnt, maks 20 MB.</li>
+          </ol>
+        )}
+        {ov ? (
+          <div className="ov-file" data-own-file>
+            <span>✅ {ov.name} · {ov.durationSec.toFixed(1)} dtk · {fmtBytes(ov.sizeBytes)}</span>
+            <audio controls preload="none" src={blobUrl(ov.assetId)} />
+            {!locked && <button className="pm-btn ghost sm" onClick={() => onChange({ voiceSource: 'ai', ownVoice: null })} data-own-remove>Lepas (pakai Suara AI)</button>}
+          </div>
+        ) : (
+          <small className="pm-muted" data-vo-state>{own ? '⚠ Anda memilih "Rekaman saya" tapi belum mengunggah voice over.' : 'Belum ada – video memakai Suara AI. Setelah diunggah, voice over Anda yang dipakai.'}</small>
+        )}
+      </div>
     </div>
   )
 }
@@ -334,6 +385,8 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
         </div>
       )}
 
+      {plan.settings.voice && <VoiceOverPanel plan={plan} locked={locked} onChange={set} />}
+
       <div className="vd-settings">
         <div className="pm-field" data-style-pick>
           <span>Gaya visual</span>
@@ -426,7 +479,7 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
             </div>
           </div>
         )}
-        {plan.settings.voice && plan.settings.voiceSource === 'rekaman' && <OwnVoicePanel plan={plan} locked={locked} onChange={(o) => set({ ownVoice: o })} />}
+        {plan.settings.voice && plan.settings.voiceSource === 'rekaman' && <small className="pm-muted" data-vo-hint>{plan.settings.ownVoice ? '✅ Memakai voice over Anda (lihat panel Naskah Voice Over di atas).' : '⬆ Unggah voice over Anda di panel Naskah Voice Over di atas.'}</small>}
         {plan.settings.voice && plan.settings.voiceSource !== 'rekaman' && <VoiceControls value={a} onChange={setA} disabled={locked} />}
       </div>
 
