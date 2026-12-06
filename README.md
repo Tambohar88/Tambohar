@@ -167,3 +167,17 @@ ui/SocialStudio.tsx (tugas Publikasi) · ui/Publishing.tsx (tab Publikasi: Perse
   ORBIT → WS-03, NEXO & VOLT → Main AI Control Desk; selesai → kembali ke area robot (`components/robots/travel.tsx`).
 - Panel "robot bekerja" di kantor (ketuk → kamera menuju robot, **Buka** → proyeknya) dan tombol **Lihat di kantor** di Project Manager;
   pekerjaan AI tetap berjalan saat panel ditutup.
+
+## Mode Hemat Token
+
+Saklar **Hemat token** (bawaan AKTIF) ada di Studio Audio/Video, Pustaka Produksi, dan Riset.
+Saat aktif, perintah yang disalin ke chat Claude memakai alur singkat [`docs/HEMAT_TOKEN.md`](docs/HEMAT_TOKEN.md):
+
+- `tools/production/hemat.py render job.json media`: memasang mesin suara bila perlu, merender, lalu mencetak **satu baris** daftar file. Log masuk ke `render.log`, tidak ke chat.
+- Dokumen job diambil dengan `db_get … as_file:true`, sehingga isinya tidak masuk percakapan.
+- Semua file diunggah dalam satu panggilan `upload_asset`.
+- `hemat.py result <out> nama=id …` menghasilkan objek `result` ringkas (log dipangkas).
+- Claude tidak memeriksa bingkai video, dan laporannya hanya satu baris.
+- Untuk riset: maksimal 3 pencarian, 5 sumber, dan ringkasan pendek.
+
+Tip: kumpulkan beberapa pekerjaan, lalu kirim satu perintah "semua" di chat baru. Chat baru tidak membawa riwayat panjang.

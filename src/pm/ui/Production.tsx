@@ -6,7 +6,8 @@ import { ENGINE, fmtBytes, productionCommand } from '../production/catalog'
 import { blobUrl } from '../production/media'
 import type { ProductionJob } from '../production/types'
 import { deleteProduction, notify, openProject, pm, requeueProduction, usePM } from '../pmStore'
-import { copyText, JobPanel, ProdBadge, RenderHow } from './ProdShared'
+import { copyText, HematToggle, JobPanel, ProdBadge, RenderHow } from './ProdShared'
+import { useHemat } from '../tokenMode'
 
 function JobCard({ j }: { j: ProductionJob }) {
   const res = normalizeProdResult(j.result)
@@ -113,6 +114,7 @@ function JobDetail({ j }: { j: ProductionJob }) {
 
 /** STEP 11 – Pustaka Produksi: semua hasil audio/video, bisa diputar & diunduh dari iPhone */
 export function Production() {
+  useHemat()
   const items = usePM((s) => s.production)
   const view = usePM((s) => s.prodView)
   const [kind, setKind] = useState<'all' | 'audio' | 'video'>('all')
@@ -139,6 +141,7 @@ export function Production() {
         </div>
         <span className="rs-grow" />
         <span className="pm-muted">{items.length} pekerjaan · {queued} menunggu Claude</span>
+        <HematToggle />
         {queued > 0 && (
           <button className="pm-btn" onClick={() => copyText(productionCommand())} data-copy-all-prod>
             <Icon name="copy" size={15} /> Salin perintah ({queued})

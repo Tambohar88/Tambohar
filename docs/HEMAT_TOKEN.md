@@ -1,0 +1,18 @@
+# NEO – Mode Hemat Token (untuk Claude di chat)
+
+Aturan: jangan baca file/dokumen lain, jangan tampilkan isi dokumen, jangan lihat bingkai video, jangan ringkas langkah. Laporan akhir: 1–2 baris.
+
+## Render (koleksi `production`, artifact `86bf2271-1c2f-4eec-8775-044b601c1e2d`)
+1. Repo `Tambohar88/Tambohar` sudah/clone ke `neo` (kedalaman 1). Gunakan `neo/tools/production/hemat.py`.
+2. `db_list` koleksi `production` (atau `db_query status=="queued"` dengan proyeksi id/version saja). Untuk tiap job:
+3. `db_get production/<id>` dengan **`as_file:true`** → simpan `job.json` (isi tidak masuk chat). Catat `version`.
+4. Klaim: `db_write` merge `{status:"running", updatedAt:<ms>}` + `ifVersion`.
+5. `python3 neo/tools/production/hemat.py render job.json media` → 1 baris `OK … | unggah: …`.
+   Jika keluar `PERLU read_asset …`: `read_asset` tiap id → `media/<id>.<ext>`, lalu ulangi.
+6. `upload_asset` SEMUA path di baris itu dalam **satu** panggilan (≤10 file).
+7. `python3 neo/tools/production/hemat.py result <out> <nama>=<id> …` → `db_write` merge `{status:"done", finishedAt, updatedAt, error:null, result:<keluaran>}` + `ifVersion`.
+8. Gagal? `db_write` merge `{status:"failed", error:"<1 kalimat>"}`. Jangan mengaku berhasil.
+
+## Riset web (koleksi `research`)
+Maks **3** pencarian web, maks **5** sumber, tanpa membuka halaman kecuali perlu. `summary` 1 paragraf, `keyFacts` ≤ 6, `angles` ≤ 3.
+Bentuk `result` & aturan sumber sama dengan docs/RESEARCH_PROTOCOL.md (URL hanya dari hasil pencarian nyata; tidak cukup sumber → `failed`).

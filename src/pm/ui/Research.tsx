@@ -4,13 +4,18 @@ import { ARTIFACT_SLUG, CATEGORIES, category, CLAIM_META, PROTOCOL_URL, RELIABIL
 import type { ResearchCategory, ResearchRequest } from '../research/types'
 import { hostOf, isHttpsUrl, normalizeResult } from '../research/validate'
 import { timeAgo } from '../catalog'
+import { HematToggle } from './ProdShared'
+import { isHemat, HEMAT_PREFIX, hematTail, useHemat } from '../tokenMode'
 import { createResearch, deleteResearch, forwardResearch, notify, openProject, pm, requeueResearch, usePM } from '../pmStore'
 
 /** perintah singkat yang disalin pengguna ke chat Claude (Claude di percakapan yang benar-benar mencari di web) */
-export const researchCommand = (r?: ResearchRequest) =>
-  r
+export const researchCommand = (r?: ResearchRequest) => {
+  const what = r ? `dokumen research/${r.id} ("${r.topic}")` : 'semua dokumen research berstatus queued (sekaligus)'
+  if (isHemat()) return `${HEMAT_PREFIX}Jalankan riset NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, ${what}. ${hematTail()}`
+  return r
     ? `Jalankan riset NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, dokumen research/${r.id} ("${r.topic}"). Ikuti protokol ${PROTOCOL_URL}`
     : `Jalankan riset NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, semua dokumen research berstatus queued. Ikuti protokol ${PROTOCOL_URL}`
+}
 
 async function copyText(t: string, ok = 'Perintah disalin – tempel di chat Claude') {
   try {
@@ -48,6 +53,7 @@ function HowItWorks({ compact }: { compact?: boolean }) {
 }
 
 function ResearchList() {
+  useHemat()
   const items = usePM((s) => s.research)
   const repoState = usePM((s) => s.repoState)
   const queued = items.filter((r) => r.status === 'queued').length
@@ -57,6 +63,7 @@ function ResearchList() {
       <div className="pm-toolbar">
         <span className="pm-muted">{items.length} riset · {queued} menunggu Claude</span>
         <span className="rs-grow" />
+        <HematToggle what="riset" />
         {queued > 0 && (
           <button className="pm-btn" onClick={() => copyText(researchCommand())}>
             <Icon name="copy" size={15} /> Salin perintah ({queued})
@@ -183,6 +190,7 @@ const Refs = ({ ids }: { ids: string[] }) =>
   )
 
 function ResearchDetail({ id }: { id: string }) {
+  useHemat()
   const r = usePM((s) => s.research.find((x) => x.id === id) ?? null)
   const projects = usePM((s) => s.projects)
   const [target, setTarget] = useState<string>('')
@@ -239,6 +247,7 @@ function ResearchDetail({ id }: { id: string }) {
               <b>Menunggu Claude menjalankan riset web.</b>
               <span>Salin perintah di bawah dan kirim ke Claude di chat. Hasil akan muncul di sini otomatis.</span>
               {r.revisionNote && <span className="pm-note">Catatan riset ulang: {r.revisionNote}</span>}
+              <HematToggle what="riset" />
               <code className="rs-cmd">{researchCommand(r)}</code>
               <button className="pm-btn primary" onClick={() => copyText(researchCommand(r))}>
                 <Icon name="copy" size={15} /> Salin perintah untuk Claude

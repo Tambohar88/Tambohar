@@ -6,6 +6,30 @@ import { blobUrl, saveAsset } from '../production/media'
 import type { ProdFile, ProductionJob } from '../production/types'
 import { linkProduction, notify, openProduction } from '../pmStore'
 import { timeAgo } from '../catalog'
+import { setHemat, useHemat } from '../tokenMode'
+
+/** saklar mode hemat token (mengubah perintah yang disalin ke chat Claude) */
+export function HematToggle({ what = 'render' }: { what?: 'render' | 'riset' }) {
+  const on = useHemat()
+  return (
+    <button
+      className={'pm-choice sm hemat' + (on ? ' on' : '')}
+      aria-pressed={on}
+      onClick={() => {
+        setHemat(!on)
+        notify(!on ? 'Mode hemat token AKTIF' : 'Mode hemat token mati – protokol lengkap')
+      }}
+      title={
+        what === 'riset'
+          ? 'Hemat: maks 3 pencarian & 5 sumber, ringkasan pendek'
+          : 'Hemat: 1 skrip render, 1 kali unggah, tanpa melihat bingkai, laporan 1 baris'
+      }
+      data-hemat={on ? 'on' : 'off'}
+    >
+      <Icon name="spark" size={13} /> Hemat token: {on ? 'AKTIF' : 'MATI'}
+    </button>
+  )
+}
 
 export async function copyText(t: string, ok = 'Perintah disalin – tempel di chat Claude') {
   try {
@@ -27,6 +51,7 @@ export function ProdBadge({ status }: { status: ProductionJob['status'] }) {
 
 /** penjelasan jujur cara kerja render + perintah untuk Claude */
 export function RenderHow({ job, compact }: { job?: ProductionJob; compact?: boolean }) {
+  const hemat = useHemat()
   return (
     <div className="pd-how" data-render-how>
       <b><Icon name="cloud" size={15} /> Render nyata oleh Claude di cloud</b>
@@ -37,6 +62,12 @@ export function RenderHow({ job, compact }: { job?: ProductionJob; compact?: boo
           <li>Claude merender di container cloud: {ENGINE.tts}; {ENGINE.video}; musik: {ENGINE.music}.</li>
           <li>File MP4/MP3/WAV asli diunggah ke penyimpanan artifact → bisa diputar & diunduh dari iPhone.</li>
         </ol>
+      )}
+      {job && (job.status === 'queued' || job.status === 'running') && (
+        <div className="pd-hemat-row">
+          <HematToggle />
+          <span className="pm-muted">{hemat ? 'Tips: kumpulkan beberapa pekerjaan, lalu kirim SATU perintah "semua" di chat BARU.' : 'Protokol lengkap: Claude juga memeriksa bingkai video (lebih banyak token).'}</span>
+        </div>
       )}
       {job && (job.status === 'queued' || job.status === 'running') && (
         <div className="pd-cmd">

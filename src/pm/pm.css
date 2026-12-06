@@ -693,3 +693,8 @@
 .pm-office small { opacity: 0.65; font-size: 11.5px; }
 .pm-office .work-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); animation: work-pulse 1s ease-in-out infinite; }
 @media (max-width: 640px) { .pm-office { flex-wrap: wrap; } .pm-office .pm-btn { flex: 1 1 100%; } }
+
+/* mode hemat token */
+.pm-choice.hemat { white-space: nowrap; }
+.pm-choice.hemat.on { border-color: #3ddc97; color: #3ddc97; background: rgba(61, 220, 151, 0.1); }
+.pd-hemat-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; font-size: 12px; }

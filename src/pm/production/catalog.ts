@@ -1,3 +1,4 @@
+import { HEMAT_PREFIX, hematTail, isHemat } from '../tokenMode'
 import type { AudioSettings, Intonation, MusicId, PitchLevel, ProdStatus, Resolution, TransitionId, VideoFormat, VideoSettings, VoiceId } from './types'
 import { ARTIFACT_SLUG } from '../research/catalog'
 
@@ -126,9 +127,12 @@ export const UPLOAD_TYPES: Record<string, 'video' | 'image'> = {
 export const PRODUCTION_PROTOCOL_URL = 'https://github.com/Tambohar88/Tambohar/blob/main/docs/PRODUCTION_PROTOCOL.md'
 
 /** perintah singkat yang disalin pengguna ke chat Claude (Claude yang punya container + ffmpeg) */
-export const productionCommand = (j?: { id: string; title: string }) =>
-  j
+export const productionCommand = (j?: { id: string; title: string }) => {
+  const what = j ? `dokumen production/${j.id} ("${j.title}")` : 'semua dokumen production berstatus queued (sekaligus)'
+  if (isHemat()) return `${HEMAT_PREFIX}Jalankan produksi NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, ${what}. ${hematTail()}`
+  return j
     ? `Jalankan produksi NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, dokumen production/${j.id} ("${j.title}"). Ikuti protokol ${PRODUCTION_PROTOCOL_URL}`
     : `Jalankan produksi NEO AI STUDIO: artifact ${ARTIFACT_SLUG}, semua dokumen production berstatus queued. Ikuti protokol ${PRODUCTION_PROTOCOL_URL}`
+}
 
 export const fmtBytes = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB')
