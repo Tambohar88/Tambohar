@@ -20,6 +20,8 @@ Render lebih lama (±27 dtk kerja per 1 dtk video; video 3 menit ±80 menit → 
 
 **Rekaman suara sendiri** (`video.settings.voiceSource == "rekaman"`, `ownVoice.assetId`): `hemat.py render` meminta `read_asset` id rekaman (file video/audio) → `media/<id>.<ext>` seperti klip adegan; rekaman dipotong otomatis per adegan pada jeda.
 
+**Suara Ardi (Azure)** (`audio.voice == "azure-ardi"`): butuh kunci Azure Speech di lingkungan render (env `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, atau kredensial proxy Claude Code untuk host `<region>.tts.speech.microsoft.com`). Jangan pernah menulis kunci di chat/kode. Tanpa kunci: otomatis Wanita Tegas + peringatan.
+
 **Suara natural** (`audio.voice` = `natural-tegas`/`natural-wanita`/`natural-pria-tegas`/`natural-pria`): render.py memasang `piper-tts` (PyPI) dan mengunduh model id_ID news_tts sekali per container (rilis GitHub sherpa-onnx, cadangan Hugging Face) ke `~/.cache/neo-voices`. Bila gagal (jaringan), otomatis memakai eSpeak/MBROLA dan menulis peringatan – laporkan apa adanya.
 
 ## Riset web (koleksi `research`)

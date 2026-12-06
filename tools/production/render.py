@@ -108,7 +108,7 @@ NAT_STYLE = {'natural-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'si
 NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
 NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
 NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
-TTS_USED, TTS_NOTES, USED_OWN = set(), [], []
+TTS_USED, TTS_NOTES, USED_OWN, AZ_FAIL = set(), [], [], []
 _PIPER = {'ok': None}
 
 
@@ -181,12 +181,63 @@ def tts_natural(text, a, out_wav):
     return duration_of(out_wav)
 
 
+# ---- AZURE SPEECH (suara neural resmi, lisensi komersial) – id-ID-ArdiNeural (pria) ----
+# Kunci TIDAK pernah ada di kode/halaman: dibaca dari variabel lingkungan AZURE_SPEECH_KEY, atau disisipkan
+# otomatis oleh proxy jaringan container Claude Code (kredensial tersimpan untuk host region Azure).
+AZ_VOICES = {'azure-ardi': 'id-ID-ArdiNeural'}
+ENGINE_AZURE = 'Microsoft Azure Speech · id-ID-ArdiNeural'
+AZ_PITCH = {'rendah': '-6%', 'normal': '+0%', 'tinggi': '+6%'}
+
+
+def tts_azure(text, a, out_wav):
+    import urllib.request, urllib.error
+    from xml.sax.saxutils import escape
+    region = os.environ.get('AZURE_SPEECH_REGION', 'southeastasia')
+    url = os.environ.get('AZURE_TTS_URL') or f'https://{region}.tts.speech.microsoft.com/cognitiveservices/v1'
+    key = os.environ.get('AZURE_SPEECH_KEY') or 'disisipkan-proxy'
+    words = clean_text(text)
+    if not words:
+        raise RuntimeError('teks kosong')
+    rate = min(1.5, max(0.7, float(a.get('rate', 1) or 1))) * 1.05
+    ssml = (f"<speak version='1.0' xml:lang='id-ID'><voice name='{AZ_VOICES[a['voice']]}'>"
+            f"<prosody rate='{(rate - 1) * 100:+.0f}%' pitch='{AZ_PITCH.get(a.get('pitch', 'normal'), '+0%')}'>{escape(words)}</prosody></voice></speak>")
+    req = urllib.request.Request(url, data=ssml.encode('utf-8'), method='POST', headers={
+        'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'riff-24khz-16bit-mono-pcm', 'User-Agent': 'neo-ai-studio'})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError({401: 'kunci Azure salah/tidak ada', 403: 'akses Azure ditolak (kunci/region)', 429: 'kuota/batas Azure tercapai'}.get(e.code, f'Azure HTTP {e.code}'))
+    except Exception as e:
+        raise RuntimeError(f'Azure tidak terjangkau ({type(e).__name__})')
+    if len(data) < 1000:
+        raise RuntimeError('Azure mengembalikan audio kosong')
+    raw = out_wav + '.az.wav'
+    with open(raw, 'wb') as f:
+        f.write(data)
+    sh(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-af', 'highpass=f=70,alimiter=limit=0.89', '-ar', str(SR), '-ac', '1', '-c:a', 'pcm_s16le', out_wav])
+    os.remove(raw)
+    TTS_USED.add('azure')
+    return duration_of(out_wav)
+
+
 def tts_label():
-    return ' + '.join(([ENGINE_PIPER] if 'piper' in TTS_USED else []) + ([ENGINE_TTS] if 'espeak' in TTS_USED or not TTS_USED else []))
+    return ' + '.join(([ENGINE_AZURE] if 'azure' in TTS_USED else []) + ([ENGINE_PIPER] if 'piper' in TTS_USED else []) + ([ENGINE_TTS] if 'espeak' in TTS_USED or not TTS_USED else []))
 
 
 def tts(text, a, out_wav):
     """sintesis satu bagian → WAV 44.1 kHz mono. Mengembalikan durasi (detik)."""
+    if a.get('voice') in AZ_VOICES:
+        if not AZ_FAIL:
+            try:
+                return tts_azure(text, a, out_wav)
+            except RuntimeError as e:
+                AZ_FAIL.append(str(e))
+                note = f'Suara Ardi (Azure) gagal: {e} → memakai suara Wanita Tegas'
+                TTS_NOTES.append(note)
+                log(note)
+        a = {**a, 'voice': 'natural-tegas'}
     if str(a.get('voice', '')).startswith('natural'):
         if piper_ready():
             return tts_natural(text, a, out_wav)

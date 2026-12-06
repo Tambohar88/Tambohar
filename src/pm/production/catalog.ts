@@ -12,6 +12,7 @@ export const ENGINE = {
 
 export const VOICES: { id: VoiceId; label: string; desc: string }[] = [
   { id: 'natural-tegas', label: 'Wanita · Tegas', desc: 'Disarankan untuk Shorts – suara natural yang lebih cepat, mantap & jelas (gaya pembawa berita)' },
+  { id: 'azure-ardi', label: 'Pria · Ardi (Azure)', desc: 'Suara pria Indonesia neural Microsoft Azure – natural & tegas. Perlu kunci Azure tersimpan di lingkungan render; tanpa itu otomatis memakai Wanita Tegas (dengan peringatan)' },
   { id: 'natural-wanita', label: 'Wanita · Natural', desc: 'Suara neural (Piper, id_ID news_tts) – lembut, jernih & mirip orang sungguhan' },
   { id: 'pria', label: 'Pria · Klasik', desc: 'MBROLA id1 – suara sintetis lama (robotik)' },
   { id: 'wanita', label: 'Wanita · Klasik', desc: 'MBROLA id1 dengan nada & formant dinaikkan (robotik)' },
