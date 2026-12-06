@@ -90,8 +90,105 @@ def clean_text(t):
     return t
 
 
+# ---- suara NATURAL: Piper (neural VITS, offline) – model Indonesia id_ID news_tts (medium) ----
+ENGINE_PIPER = 'Piper neural TTS · id_ID news_tts (offline, container cloud Claude)'
+PIPER_URLS = [
+    'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-id_ID-news_tts-medium.tar.bz2',
+]
+PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx'
+PIPER_DIR = os.path.expanduser('~/.cache/neo-voices')
+PIPER_MODEL = os.path.join(PIPER_DIR, 'id_ID-news_tts-medium.onnx')
+# geser nada (semiton, formant dijaga) dari suara dasar (wanita, ±255 Hz)
+NAT_SEMI = {'natural-wanita': 0, 'natural-pria': -7.6}
+# suara pria: formant ikut diturunkan ±8% agar warna suara lebih berat (bukan sekadar wanita bernada rendah)
+NAT_FORMANT = {'natural-wanita': 1.0, 'natural-pria': 0.92}
+NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
+NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
+NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
+TTS_USED, TTS_NOTES = set(), []
+_PIPER = {'ok': None}
+
+
+def piper_ready():
+    """pasang piper-tts (PyPI) + unduh model sekali per container. False bila tidak bisa (jaringan)."""
+    if _PIPER['ok'] is not None:
+        return _PIPER['ok']
+    try:
+        if subprocess.run([sys.executable, '-c', 'import piper'], capture_output=True).returncode != 0:
+            subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'piper-tts'], capture_output=True, timeout=600)
+            if subprocess.run([sys.executable, '-c', 'import piper'], capture_output=True).returncode != 0:
+                subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'piper-tts'], capture_output=True, timeout=600)
+        if not (os.path.exists(PIPER_MODEL) and os.path.exists(PIPER_MODEL + '.json')):
+            os.makedirs(PIPER_DIR, exist_ok=True)
+            import urllib.request, tarfile
+            done = False
+            for u in PIPER_URLS:
+                try:
+                    tb = os.path.join(PIPER_DIR, 'v.tar.bz2')
+                    urllib.request.urlretrieve(u, tb)
+                    with tarfile.open(tb) as t:
+                        for m in t.getmembers():
+                            n = os.path.basename(m.name)
+                            if n in ('id_ID-news_tts-medium.onnx', 'id_ID-news_tts-medium.onnx.json') and m.isfile():
+                                with t.extractfile(m) as src, open(os.path.join(PIPER_DIR, n), 'wb') as dst:
+                                    shutil.copyfileobj(src, dst)
+                    os.remove(tb)
+                    done = os.path.exists(PIPER_MODEL) and os.path.exists(PIPER_MODEL + '.json')
+                    if done:
+                        break
+                except Exception:
+                    continue
+            if not done:
+                urllib.request.urlretrieve(PIPER_HF, PIPER_MODEL)
+                urllib.request.urlretrieve(PIPER_HF + '.json', PIPER_MODEL + '.json')
+        ok = subprocess.run([sys.executable, '-c', 'import piper'], capture_output=True).returncode == 0 and os.path.getsize(PIPER_MODEL) > 10_000_000
+    except Exception:
+        ok = False
+    _PIPER['ok'] = ok
+    return ok
+
+
+def tts_natural(text, a, out_wav):
+    voice = a.get('voice')
+    semi = NAT_SEMI[voice] + NAT_PITCH.get(a.get('pitch', 'normal'), 0)
+    rate = min(1.5, max(0.7, float(a.get('rate', 1) or 1))) * NAT_SPEED
+    noise = NAT_NOISE.get(a.get('intonation', 'normal'), 0.667)
+    words = clean_text(text)
+    if not words:
+        raise RuntimeError('teks kosong')
+    raw = out_wav + '.raw.wav'
+    r = subprocess.run([sys.executable, '-m', 'piper', '-m', PIPER_MODEL, '-c', PIPER_MODEL + '.json', '-f', raw,
+                        '--length-scale', f'{1 / rate:.3f}', '--noise-scale', f'{noise:.3f}', '--sentence-silence', '0.25'],
+                       input=words.encode(), capture_output=True)
+    if r.returncode != 0 or not os.path.exists(raw):
+        raise RuntimeError('Piper gagal: ' + r.stderr.decode(errors='ignore')[-200:])
+    af = 'highpass=f=70,lowpass=f=9000,acompressor=threshold=0.1:ratio=3:attack=5:release=80,volume=1.6'
+    if semi:
+        af = f'rubberband=pitch={2 ** (semi / 12):.5f}:formant=preserved,' + af
+    k = NAT_FORMANT[voice]
+    if k != 1.0:
+        af = f'asetrate={22050 * k:.0f},aresample=22050,atempo={1 / k:.5f},' + af
+    sh(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-af', af, '-ar', str(SR), '-ac', '1', '-c:a', 'pcm_s16le', out_wav])
+    os.remove(raw)
+    TTS_USED.add('piper')
+    return duration_of(out_wav)
+
+
+def tts_label():
+    return ' + '.join(([ENGINE_PIPER] if 'piper' in TTS_USED else []) + ([ENGINE_TTS] if 'espeak' in TTS_USED or not TTS_USED else []))
+
+
 def tts(text, a, out_wav):
     """sintesis satu bagian → WAV 44.1 kHz mono. Mengembalikan durasi (detik)."""
+    if str(a.get('voice', '')).startswith('natural'):
+        if piper_ready():
+            return tts_natural(text, a, out_wav)
+        note = 'Suara natural (Piper) tidak bisa dipasang di container ini (jaringan) → memakai suara eSpeak/MBROLA'
+        if note not in TTS_NOTES:
+            TTS_NOTES.append(note)
+            log(note)
+        a = {**a, 'voice': 'wanita' if a.get('voice') == 'natural-wanita' else 'pria'}
+    TTS_USED.add('espeak')
     voice = a.get('voice', 'pria')
     voice = voice if voice in PITCH else 'pria'
     pitch = PITCH[voice].get(a.get('pitch', 'normal'), PITCH[voice]['normal'])
@@ -431,13 +528,13 @@ def run_audio(job, outdir, tmp):
         {'path': pack, 'role': 'audio-pack', 'format': 'zip', 'label': 'Paket audio: MP3 + WAV + subtitle SRT', 'durationSec': round(dur, 2),
          'contains': ['voice.mp3', 'voice.wav', 'subtitle.srt', 'INFO.txt'], 'mp3Entry': 'voice.mp3'},
     ]
-    return files, round(dur, 2), timeline, [ENGINE_TTS, 'ffmpeg (MP3/WAV/AAC)']
+    return files, round(dur, 2), timeline, [tts_label(), 'ffmpeg (MP3/WAV/AAC)']
 
 
 def info_text(job, a, dur):
     return (f"NEO AI STUDIO – hasil produksi\nJudul: {job.get('title')}\nProyek: {job.get('projectName')}\n"
             f"Suara: {a.get('voice')} · kecepatan ×{a.get('rate')} · nada {a.get('pitch')} · intonasi {a.get('intonation')}\n"
-            f"Durasi: {dur:.1f} dtk\nMesin TTS: {ENGINE_TTS}\nDibuat: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
+            f"Durasi: {dur:.1f} dtk\nMesin TTS: {tts_label()}\nDibuat: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
 
 
 def run_video(job, media_dir, outdir, tmp):
@@ -615,7 +712,7 @@ def run_video(job, media_dir, outdir, tmp):
     timeline = [{'key': p['scene'].get('key', str(i)), 'label': p['scene'].get('label', ''), 'start': round(p['start'], 2), 'end': round(p['start'] + p['dur'], 2)} for i, p in enumerate(plan)]
     for w in warnings:
         log('⚠ ' + w)
-    engines = (['Kartun 3D NEO (Remotion + three.js)'] if kartun3d else [ENGINE_VIDEO]) + ([ENGINE_TTS] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
+    engines = (['Kartun 3D NEO (Remotion + three.js)'] if kartun3d else [ENGINE_VIDEO]) + ([tts_label()] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
     return files, round(total, 2), timeline, engines, warnings
 
 
@@ -638,6 +735,7 @@ def main():
             raise RuntimeError('jenis pekerjaan tidak dikenal')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    warnings = list(warnings) + [n for n in TTS_NOTES if n not in warnings]
     for f in files:
         f['sizeBytes'] = os.path.getsize(f['path'])
         f['name'] = os.path.basename(f['path'])

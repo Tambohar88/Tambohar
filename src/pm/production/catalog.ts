@@ -4,15 +4,17 @@ import { ARTIFACT_SLUG } from '../research/catalog'
 
 /** mesin yang BENAR-BENAR dipakai worker (tools/production/render.py) */
 export const ENGINE = {
-  tts: 'eSpeak NG + MBROLA id1 (TTS offline bahasa Indonesia)',
+  tts: 'Piper neural TTS (suara natural) + eSpeak NG/MBROLA (klasik) – offline bahasa Indonesia',
   video: 'ffmpeg (H.264/AAC MP4) + libass',
   music: 'Synth NEO – musik orisinal dibuat otomatis, bebas royalti',
   where: 'Dirender Claude di container cloud (Claude Code)',
 }
 
 export const VOICES: { id: VoiceId; label: string; desc: string }[] = [
-  { id: 'pria', label: 'Pria', desc: 'MBROLA id1 – suara pria bahasa Indonesia' },
-  { id: 'wanita', label: 'Wanita', desc: 'MBROLA id1 dengan nada & formant dinaikkan (sintetis)' },
+  { id: 'natural-pria', label: 'Pria · Natural', desc: 'Suara neural (Piper) – jelas & tidak robotik; nada diturunkan dari suara dasar wanita' },
+  { id: 'natural-wanita', label: 'Wanita · Natural', desc: 'Suara neural (Piper, id_ID news_tts) – paling jernih & alami' },
+  { id: 'pria', label: 'Pria · Klasik', desc: 'MBROLA id1 – suara sintetis lama (robotik)' },
+  { id: 'wanita', label: 'Wanita · Klasik', desc: 'MBROLA id1 dengan nada & formant dinaikkan (robotik)' },
 ]
 export const PITCHES: { id: PitchLevel; label: string }[] = [
   { id: 'rendah', label: 'Rendah' },
@@ -29,13 +31,13 @@ export const RATE_MAX = 1.5
 /** kata per detik mesin TTS pada kecepatan ×1 (diukur dari eSpeak NG 150 kpm) */
 export const TTS_WPS = 2.4
 
-export const DEFAULT_AUDIO: AudioSettings = { voice: 'pria', rate: 1, pitch: 'normal', intonation: 'normal' }
+export const DEFAULT_AUDIO: AudioSettings = { voice: 'natural-pria', rate: 1, pitch: 'normal', intonation: 'normal' }
 
 export function audioSettingsOf(p: { audioSettings?: AudioSettings }): AudioSettings {
   const a = p.audioSettings
   if (!a) return { ...DEFAULT_AUDIO }
   return {
-    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'pria',
+    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'natural-pria',
     rate: clampRate(a.rate),
     pitch: PITCHES.some((x) => x.id === a.pitch) ? a.pitch : 'normal',
     intonation: INTONATIONS.some((x) => x.id === a.intonation) ? a.intonation : 'normal',

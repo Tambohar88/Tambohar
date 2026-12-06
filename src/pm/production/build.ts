@@ -142,7 +142,7 @@ export function checkPlan(plan: VideoPlan): string | null {
 
 export function checkAudio(a: AudioSettings): AudioSettings {
   return {
-    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'pria',
+    voice: VOICES.some((v) => v.id === a.voice) ? a.voice : 'natural-pria',
     rate: a.rate,
     pitch: PITCHES.some((v) => v.id === a.pitch) ? a.pitch : 'normal',
     intonation: INTONATIONS.some((v) => v.id === a.intonation) ? a.intonation : 'normal',

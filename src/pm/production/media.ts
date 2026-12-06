@@ -149,7 +149,7 @@ export const hasDeviceSpeech = () => 'speechSynthesis' in window
 const PITCH_VAL = { rendah: 0.8, normal: 1, tinggi: 1.25 } as const
 
 /** ucapkan teks dengan suara perangkat (Web Speech API). Selesai → resolve. */
-export function deviceSpeak(text: string, opt: { rate: number; pitch: keyof typeof PITCH_VAL; voice: 'pria' | 'wanita' }, onEnd?: () => void): () => void {
+export function deviceSpeak(text: string, opt: { rate: number; pitch: keyof typeof PITCH_VAL; voice: string }, onEnd?: () => void): () => void {
   if (!hasDeviceSpeech()) {
     onEnd?.()
     return () => {}
@@ -160,10 +160,10 @@ export function deviceSpeak(text: string, opt: { rate: number; pitch: keyof type
   const vs = deviceVoices()
   // pilih suara sesuai gender bila nama suaranya memberi petunjuk (tidak semua perangkat punya keduanya)
   const female = /wanita|female|damayanti|gadis|ayu|siti/i
-  const pick = vs.find((v) => (opt.voice === 'wanita' ? female.test(v.name) : !female.test(v.name))) ?? vs[0]
+  const pick = vs.find((v) => (opt.voice.endsWith('wanita') ? female.test(v.name) : !female.test(v.name))) ?? vs[0]
   if (pick) u.voice = pick
   u.rate = Math.min(2, Math.max(0.5, opt.rate))
-  u.pitch = PITCH_VAL[opt.pitch] * (opt.voice === 'wanita' && !pick ? 1.2 : 1)
+  u.pitch = PITCH_VAL[opt.pitch] * (opt.voice.endsWith('wanita') && !pick ? 1.2 : 1)
   u.onend = () => onEnd?.()
   u.onerror = () => onEnd?.()
   speechSynthesis.speak(u)
