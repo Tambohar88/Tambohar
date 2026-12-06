@@ -1133,3 +1133,56 @@ function videoForJob(plan: VideoPlan) {
   const world = resolveWorld(settings.kartun!.world, inc)
   return { settings: { ...settings, kartun: { ...settings.kartun!, world } }, scenes: plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, world) })) }
 }
+
+/**
+ * Kartun 3D Otomatis: cukup JUDUL → Claude menulis cerita + menyutradarai setiap adegan (dunia, lokasi,
+ * kamera, tokoh, ekspresi, label) → pekerjaan render 9:16 langsung masuk antrean. Tanpa memilih apa pun.
+ */
+export async function createKartunKilat(title: string, sec: number, idea = '', onText?: (t: string) => void): Promise<string> {
+  const name = title.trim().slice(0, 80)
+  if (!name) throw new Error('Tulis judul videonya dulu.')
+  const provider = textProvider()
+  const st = provider?.status().state
+  if (!provider || st === 'unavailable' || st === 'denied' || st === 'not-configured' || st === 'checking')
+    throw new Error(provider?.status().detail ?? 'Penyedia AI belum tersedia.')
+  const { kilatPrompt, parseKilat, HOOK_SEC } = await import('./production/kilat')
+  const { DEFAULT_AUDIO, TTS_WPS } = await import('./production/catalog')
+  // cerita ditulis DULU (proyek baru dibuat hanya bila cerita berhasil – tidak ada proyek kosong saat gagal)
+  const key = jobKey('kilat-' + Date.now().toString(36), 'naskah')
+  pm.set({ running: { ...state.running, [key]: { text: '', startedAt: Date.now(), revision: false } } })
+  let pid: string | null = null
+  try {
+    const res = await provider.run({
+      prompt: kilatPrompt(name, sec, idea.trim().slice(0, 600)),
+      signal: new AbortController().signal,
+      onText: (text) => {
+        onText?.(text)
+        const job = pm.get().running[key]
+        if (job) pm.set({ running: { ...pm.get().running, [key]: { ...job, text } } })
+      },
+    })
+    const story = parseKilat(res.text, name)
+    pid = await createProject({ name, contentType: 'short-video', platforms: ['yt-shorts', 'tiktok', 'ig-reels'], durationSec: sec, brief: (`Kartun 3D otomatis dari judul. ${idea}`).trim(), depts: ['naskah', 'editing'] })
+    await saveManual(pid, 'naskah', story.scenes.map((s, i) => `${i + 1}. ${s.label}\n${s.narration}`).join('\n\n'), 'Ditulis otomatis (Kartun 3D Otomatis)')
+    const plan: VideoPlan = {
+      scenes: story.scenes.map((s, i) => ({
+        key: 'k' + (i + 1), label: i === 0 ? 'Hook 3 detik' : s.label, narration: s.narration, subtitle: '', duration: i === 0 ? HOOK_SEC : Math.max(2.5, +(s.narration.split(/\s+/).length / TTS_WPS + 0.4).toFixed(1)),
+        transition: 'potong', include: true, media: null, k3d: s.k3d,
+      })),
+      settings: { formats: ['9:16'], resolution: '1080p', subtitles: true, music: 'none', musicVolume: 25, voice: true, style: 'kartun3d', kartun: { world: story.world, topic: story.topic, hookA: story.hookA, hookB: story.hookB } },
+      updatedAt: Date.now(),
+    }
+    await saveVideoPlan(pid, plan, 'Rencana video Kartun 3D disusun otomatis')
+    const id = await createProduction('video', pid, { title: name, audio: { ...DEFAULT_AUDIO }, plan })
+    openProduction(id)
+    return id
+  } catch (e) {
+    const err = e as Error
+    if (pid) await mutate(pid, (x) => { const t = x.tasks.find((t) => t.dept === 'naskah'); if (t) t.lastError = err.message }).catch(() => {})
+    throw e instanceof AIError ? new Error(e.message) : err
+  } finally {
+    const r = { ...pm.get().running }
+    delete r[key]
+    pm.set({ running: r })
+  }
+}

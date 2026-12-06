@@ -6,6 +6,11 @@ MODE HEMAT TOKEN – render NEO AI STUDIO dengan keluaran sesingkat mungkin (lih
       Pasang mesin suara bila belum ada (diam-diam), render, lalu cetak SATU baris:
       OK <id> <durasi>s | unggah: <path> <path> ...
       Semua log ditulis ke <keluaran>/render.log, tidak ke layar.
+      Render berjalan terpisah; bila belum selesai dalam ±8 menit keluar kode 4 dengan baris
+      JALAN <id> … | lanjutkan: python3 … hemat.py wait <folder_keluaran>   (ulangi sampai OK)
+
+  python3 hemat.py wait <folder_keluaran>
+      Tunggu render yang sedang berjalan (maks ±8 menit), lalu cetak OK/JALAN/GAGAL seperti di atas.
       job.json boleh berupa dokumen mentah atau berkas dari db_get as_file (dibungkus {data: ...}).
 
   python3 hemat.py result <folder_keluaran> <nama=assetId> [<nama=assetId> ...]
@@ -15,11 +20,15 @@ import json
 import os
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ID = re.compile(r'^[a-f0-9]{32}$')
+
+
+WAIT_SEC = int(os.environ.get('NEO_WAIT_SEC', '480'))  # tunggu maks ±8 menit per perintah
 
 
 def load_job(path):
@@ -57,10 +66,33 @@ def cmd_render(job_path, media_dir=None):
     os.makedirs(out, exist_ok=True)
     clean = os.path.join(out, 'job.json')
     json.dump(job, open(clean, 'w'), ensure_ascii=False)
-    with open(os.path.join(out, 'render.log'), 'w') as log:
-        r = subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), clean, media_dir or os.path.join(out, 'media'), out],
-                           stdout=log, stderr=subprocess.STDOUT)
-    if r.returncode != 0:
+    rc = os.path.join(out, 'rc')
+    if os.path.exists(rc):
+        os.remove(rc)
+    # render berjalan terpisah (tahan batas waktu perintah di chat): video panjang bisa makan > 10 menit
+    cmd = f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(HERE, 'render.py'))} {shlex.quote(clean)} " \
+          f"{shlex.quote(media_dir or os.path.join(out, 'media'))} {shlex.quote(out)} > {shlex.quote(os.path.join(out, 'render.log'))} 2>&1; echo $? > {shlex.quote(rc)}"
+    subprocess.Popen(['bash', '-c', cmd], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    cmd_wait(out, jid)
+
+
+def cmd_wait(out, jid=None, limit=WAIT_SEC):
+    import time
+    out = os.path.abspath(out)
+    jid = jid or json.load(open(os.path.join(out, 'job.json'))).get('id', 'job')
+    rc = os.path.join(out, 'rc')
+    t0 = time.time()
+    while not os.path.exists(rc) and time.time() - t0 < limit:
+        time.sleep(5)
+    if not os.path.exists(rc):
+        last = ''
+        try:
+            last = open(os.path.join(out, 'render.log')).read().strip().splitlines()[-1][:120]
+        except Exception:
+            pass
+        print(f'JALAN {jid} (render masih berjalan; {last}) | lanjutkan: python3 neo/tools/production/hemat.py wait {out}')
+        sys.exit(4)
+    if open(rc).read().strip() != '0':
         tail = open(os.path.join(out, 'render.log')).read().strip().splitlines()[-3:]
         sys.exit('GAGAL render: ' + ' | '.join(tail))
     m = json.load(open(os.path.join(out, 'manifest.json')))
@@ -110,6 +142,8 @@ def main():
     a = sys.argv[1:]
     if len(a) >= 2 and a[0] == 'render':
         cmd_render(a[1], a[2] if len(a) > 2 else None)
+    elif len(a) >= 2 and a[0] == 'wait':
+        cmd_wait(a[1])
     elif len(a) >= 3 and a[0] == 'result':
         cmd_result(a[1], a[2:])
     else:

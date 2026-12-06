@@ -9,13 +9,14 @@ Aturan: jangan baca file/dokumen lain, jangan tampilkan isi dokumen, jangan liha
 4. Klaim: `db_write` merge `{status:"running", updatedAt:<ms>}` + `ifVersion`.
 5. `python3 neo/tools/production/hemat.py render job.json media` → 1 baris `OK … | unggah: …`.
    Jika keluar `PERLU read_asset …`: `read_asset` tiap id → `media/<id>.<ext>`, lalu ulangi.
+   Jika keluar `JALAN … | lanjutkan: … hemat.py wait <out>`: render masih berjalan (video panjang) → jalankan perintah `wait` itu, ulangi sampai `OK`. Jangan mulai render ulang.
 6. `upload_asset` SEMUA path di baris itu dalam **satu** panggilan (≤10 file).
 7. `python3 neo/tools/production/hemat.py result <out> <nama>=<id> …` → `db_write` merge `{status:"done", finishedAt, updatedAt, error:null, result:<keluaran>}` + `ifVersion`.
 8. Gagal? `db_write` merge `{status:"failed", error:"<1 kalimat>"}`. Jangan mengaku berhasil.
 
 **Kartun 3D** (`video.settings.style == "kartun3d"`): langkah sama persis. `hemat.py render` otomatis memasang mesin
 (`npm ci` di `neo/tools/kartun`, sekali per container) dan merender dunia 3D + tokoh NEO dari data adegan – jangan menulis kode animasi.
-Render lebih lama (beberapa menit). Butuh Chromium headless (Playwright) di container.
+Render lebih lama (±27 dtk kerja per 1 dtk video; video 3 menit ±80 menit → pakai `hemat.py wait`). Butuh Chromium headless (Playwright) di container.
 
 ## Riset web (koleksi `research`)
 Maks **3** pencarian web, maks **5** sumber, tanpa membuka halaman kecuali perlu. `summary` 1 paragraf, `keyFacts` ≤ 6, `angles` ≤ 3.

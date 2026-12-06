@@ -1,3 +1,4 @@
+import { KilatCard } from './KilatCard'
 import { useState } from 'react'
 import { Icon } from '../../components/ui/icons'
 import { timeAgo } from '../catalog'
@@ -124,6 +125,7 @@ export function Production() {
   const list = items.filter((j) => kind === 'all' || j.kind === kind)
   return (
     <div className="rs pd-lib" data-prod-library>
+      <KilatCard />
       <div className="rs-how">
         <b><Icon name="film" size={15} /> Pustaka Produksi – audio & video yang benar-benar dirender</b>
         <small>

@@ -1,3 +1,4 @@
+import { KilatCard } from './KilatCard'
 import { Icon } from '../../components/ui/icons'
 import { contentType, formatDuration, platformLabel, progressOf, STATUS_META, STATUS_ORDER, timeAgo, TASK_META } from '../catalog'
 import { deptById } from '../departments'
@@ -82,6 +83,7 @@ export function Dashboard() {
         <Publishing />
       ) : (
         <>
+          <KilatCard />
           <div className="pm-stats">
             <button className={'pm-stat' + (filter === 'all' ? ' on' : '')} style={{ ['--c' as string]: '#e9edf7' }} onClick={() => pm.set({ filter: 'all' })}>
               <span>Semua</span>

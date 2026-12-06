@@ -718,3 +718,12 @@
 }
 .k3d-member select option { background: #0b1020; }
 .k3d-member .pm-btn { min-height: 40px; }
+
+/* Kartun 3D Otomatis */
+.kilat { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(255, 196, 60, 0.12), rgba(56, 225, 255, 0.08)); border: 1px solid rgba(255, 196, 60, 0.4); margin-bottom: 12px; }
+.kilat-h { display: flex; align-items: center; gap: 6px; color: #ffd36b; font-size: 15px; }
+.kilat-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kilat-row input { flex: 1 1 200px; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(8, 12, 28, 0.7); color: #fff; font-size: 16px; }
+.kilat textarea { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(8, 12, 28, 0.7); color: #fff; font-size: 16px; resize: vertical; }
+.kilat-busy { color: #9ff0ff; font-size: 13.5px; animation: kilatPulse 1.4s ease-in-out infinite; }
+@keyframes kilatPulse { 50% { opacity: 0.55; } }

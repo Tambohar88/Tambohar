@@ -76,9 +76,16 @@ const makeStory = (p: NeoStoryProps): Story => {
   const pengs: THREE.Group[] = [];
   let snow: ReturnType<typeof snowField>;
   const maxCast = Math.max(1, ...p.scenes.map((s) => s.k.cast.length));
-  const fig = (L: Look, key: string, face: Face, pose: Pose, blink: number, x = 0, res = 1) => {
+  const fig = (L: Look, key: string, face: Face, pose: Pose, blink: number, x = 0, res = 1, talk = 0) => {
     const q = pose === "walk" ? quant(x % 1, 8) : pose === "wave" ? quant(x, 4) : 0;
-    return P.get(`n${key}_${face}_${pose}_${blink}_${q}_${res}`, (pen) => drawTokoh(pen.g, L, { face, pose, blink: !!blink, phase: q, wave: q }), res);
+    return P.get(`n${key}_${face}_${pose}_${blink}_${q}_${res}_${talk}`, (pen) => drawTokoh(pen.g, L, { face, pose, blink: !!blink, phase: q, wave: q, talk }), res);
+  };
+  // mulut bicara: tokoh utama membuka-tutup mulut selama kata narasi diucapkan (bukan lip-sync fonem)
+  const talkAt = (t: number) => {
+    const c = p.cues.find((w) => t >= w.a && t < w.b);
+    if (!c) return 0;
+    const u = (t - c.a) / Math.max(0.08, c.b - c.a);
+    return u > 0.85 ? 0 : Math.sin(u * Math.PI * Math.max(1, Math.round((c.b - c.a) / 0.16))) > 0.35 ? 2 : 1;
   };
 
   const scAt = (t: number) => p.scenes.find((s) => t >= s.a && t < s.b) ?? p.scenes[p.scenes.length - 1];
@@ -108,14 +115,14 @@ const makeStory = (p: NeoStoryProps): Story => {
           g.rotation.y = c.act === "jalan" ? Math.PI / 2 : Math.sin(t * 1.3 + i) * 0.25; g.rotation.z = c.act === "jalan" ? Math.sin(t * 8 + i) * 0.12 : 0;
           return;
         }
-        const o = ROLE[c.who](i), key = c.who + i, s = sprites[i], close = k.cam === "dekat" && i === 0 ? 2 : 1, bl = blinkAt(t, i * 3 + 1);
+        const o = ROLE[c.who](i), key = c.who + i, s = sprites[i], close = k.cam === "dekat" && i === 0 ? 2 : 1, bl = blinkAt(t, i * 3 + 1), tk = i === 0 ? talkAt(t) : 0;
         if (c.act === "jalan") {
           const x = x0 - 2 + 4 * clamp01(u / dur);
-          s.set(fig(o, key, expr as Face, "walk", bl, u * 1.8 + i * 0.37, close), x, z0).face(cam);
+          s.set(fig(o, key, expr as Face, "walk", bl, u * 1.8 + i * 0.37, close, tk), x, z0).face(cam);
         } else {
           const pose: Pose = c.act === "lambai" ? "wave" : c.act === "kaget" ? "shock" : c.act === "duduk" ? "sit" : "stand";
           const hop = c.act === "kaget" ? 0.12 * Math.max(0, Math.sin(Math.min(1, u / 0.3) * Math.PI)) : 0;
-          s.set(fig(o, key, expr as Face, pose, bl, 0.5 + 0.5 * Math.sin(t * 9 + i), close), x0, z0, hop).face(cam);
+          s.set(fig(o, key, expr as Face, pose, bl, 0.5 + 0.5 * Math.sin(t * 9 + i), close, tk), x0, z0, hop).face(cam);
         }
       });
     },
