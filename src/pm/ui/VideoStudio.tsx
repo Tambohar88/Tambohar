@@ -446,8 +446,9 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
 
       <PlanPreview plan={plan} audio={a} />
 
-      {!locked && (
+      {(
         <div className="pm-actions">
+          {locked && <span className="pm-muted">Proyek sudah selesai – pengaturan terkunci, tetapi video tetap bisa dirender.</span>}
           {err && <span className="vd-warn" data-plan-error>{err}</span>}
           <button className="pm-btn primary" disabled={busy || !!pending || !!err} onClick={render} data-render-video>
             <Icon name="film" size={14} /> {pending ? 'Render menunggu Claude…' : kartun ? 'Render Kartun 3D (9:16, 1080p)' : `Render MP4 (${plan.settings.formats.join(' + ') || '—'}, ${plan.settings.resolution})`}

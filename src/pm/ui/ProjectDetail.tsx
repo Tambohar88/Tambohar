@@ -23,6 +23,7 @@ export function ProjectDetail({ id }: { id: string }) {
   }, [p, openDept])
   // permintaan membuka tugas tertentu (mis. Studio Video setelah Kartun 3D Otomatis dengan rekaman sendiri)
   const focus = usePM((s) => s.focusDept)
+  const prodJobs = usePM((s) => s.production)
   useEffect(() => {
     if (!p || !focus || !p.tasks.some((t) => t.dept === focus)) return
     pm.set({ focusDept: null })
@@ -31,6 +32,9 @@ export function ProjectDetail({ id }: { id: string }) {
   }, [p, focus])
   if (!p) return <div className="pm-empty">Proyek tidak ditemukan (mungkin sudah dihapus).</div>
 
+  const isVideo = contentType(p.contentType).media === 'video' && p.tasks.some((t) => t.dept === 'editing')
+  const vjobs = prodJobs.filter((j) => j.projectId === p.id && j.kind === 'video')
+  const noVideo = isVideo && !vjobs.length
   const prog = progressOf(p)
   const allApproved = p.tasks.length > 0 && p.tasks.every((t) => t.status === 'approved')
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => notify((e as Error).message, 'err'))
@@ -56,6 +60,14 @@ export function ProjectDetail({ id }: { id: string }) {
         <span>{prog}%</span>
       </div>
       {p.brief && <p className="pm-brief">{p.brief}</p>}
+      {noVideo && (
+        <div className="pm-error warn" data-no-video>
+          <span><b>Video belum dirender.</b> Menyetujui tugas tidak membuat video – buka <b>Editing & Produksi</b> lalu tekan <b>Render</b>, kemudian minta Claude merendernya.</span>
+          <button className="pm-btn sm primary" onClick={() => (setTab('tasks'), setOpenDept('editing'), setTimeout(() => document.querySelector('[data-render-video]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 400))} data-go-render>
+            Ke tombol Render
+          </button>
+        </div>
+      )}
 
       <div className="pm-detail-actions">
         {p.completedAt ? (
