@@ -99,11 +99,11 @@ PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/ne
 PIPER_DIR = os.path.expanduser('~/.cache/neo-voices')
 PIPER_MODEL = os.path.join(PIPER_DIR, 'id_ID-news_tts-medium.onnx')
 # geser nada (semiton, formant dijaga) dari suara dasar (wanita, ±255 Hz)
-NAT_SEMI = {'natural-wanita': 0, 'natural-tegas': -1.2, 'natural-pria': -7.6}
+NAT_SEMI = {'natural-wanita': 0, 'natural-tegas': 0, 'natural-pria': -7.6}
 # suara pria: formant ikut diturunkan ±8% agar warna suara lebih berat (bukan sekadar wanita bernada rendah)
 NAT_FORMANT = {'natural-wanita': 1.0, 'natural-tegas': 1.0, 'natural-pria': 0.92}
 # TEGAS: tempo lebih cepat, nada stabil (sedikit variasi), jeda pendek, artikulasi lebih menonjol
-NAT_STYLE = {'natural-tegas': {'speed': 1.12, 'noise': 0.5, 'noise_w': 0.55, 'silence': 0.18, 'presence': 4}}
+NAT_STYLE = {'natural-tegas': {'speed': 1.08, 'noise': 0.7, 'noise_w': 0.85, 'silence': 0.22, 'presence': 2.5}}
 NAT_SPEED = 1.1  # tempo dasar sedikit lebih cepat – cocok untuk Shorts
 NAT_PITCH = {'rendah': -2, 'normal': 0, 'tinggi': 2}
 NAT_NOISE = {'datar': 0.45, 'normal': 0.667, 'ekspresif': 0.8}
@@ -166,8 +166,9 @@ def tts_natural(text, a, out_wav):
     if r.returncode != 0 or not os.path.exists(raw):
         raise RuntimeError('Piper gagal: ' + r.stderr.decode(errors='ignore')[-200:])
     # olah suara ala rekaman studio: hangat (220 Hz), jelas (3,2 kHz), desis "s" diredam, kompresi halus
-    af = (f"highpass=f=75,equalizer=f=220:t=q:w=1:g=2,equalizer=f=3200:t=q:w=1.2:g={sty.get('presence', 2)},equalizer=f=7500:t=q:w=1:g=-2,"
-          f"deesser=i=0.4,acompressor=threshold=0.12:ratio={3 if sty else 2.2}:attack=6:release=100:makeup={2 if sty else 1.8},alimiter=limit=0.89")
+    # tanpa bass: potong dengung < 120 Hz & kurangi 'bum' 250 Hz; kompresi ringan agar tetap luwes
+    af = (f"highpass=f=120,equalizer=f=250:t=q:w=1:g=-3,equalizer=f=3200:t=q:w=1.2:g={sty.get('presence', 2)},equalizer=f=7500:t=q:w=1:g=-2,"
+          f"deesser=i=0.4,acompressor=threshold=0.2:ratio=1.6:attack=15:release=150:makeup=1.6,alimiter=limit=0.89")
     if semi:
         af = f'rubberband=pitch={2 ** (semi / 12):.5f}:formant=preserved,' + af
     k = NAT_FORMANT[voice]
