@@ -90,6 +90,12 @@ export function StoryboardPanel({ projectId, plan, locked, err, pending, onAppro
           })}
         </ol>
       )}
+      <div className="sb-voice" data-sb-voice>
+        {plan.settings.voiceSource === 'rekaman' && plan.settings.ownVoice
+          ? <span>🎙️ Suara: <b>voice over Anda</b> ({plan.settings.ownVoice.name}, {plan.settings.ownVoice.durationSec.toFixed(1)} dtk)</span>
+          : <span>🔊 Suara: <b>Suara AI NEO</b>. Pakai TTS/rekaman sendiri? Upload <b>sebelum</b> menyetujui.</span>}
+        <button className="pm-btn ghost sm" onClick={() => document.getElementById('vo-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} data-sb-goto-vo>📝 Naskah & upload suara ↓</button>
+      </div>
       <div className="sb-actions">
         {d.approvedAt ? <span className="pm-muted" data-sb-approved>✅ Disetujui {new Date(d.approvedAt).toLocaleString('id-ID')}</span> : <span className="pm-muted">Belum disetujui – video belum dibuat.</span>}
         <button className="pm-btn sm" disabled={locked || !!busy || pending} onClick={redirect} data-sb-redirect>{busy || '🎬 Sutradarai ulang'}</button>

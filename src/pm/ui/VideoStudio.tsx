@@ -72,9 +72,9 @@ function VoiceOverPanel({ plan, locked, onChange }: { plan: VideoPlan; locked: b
     else notify('Gagal menyalin – tekan lama teksnya lalu pilih Salin', 'err')
   }
   return (
-    <div className="ov-panel" data-vo-panel>
+    <div className="ov-panel" id="vo-panel" data-vo-panel>
       <div className="ov-head">
-        <b>📝 Naskah Voice Over</b>
+        <b>📝 Naskah Storytelling (untuk Voice Over / TTS)</b>
         <button className="pm-btn sm" onClick={() => copy(all, 'Seluruh naskah')} data-vo-copy-all><Icon name="copy" size={13} /> Salin semua</button>
       </div>
       <small className="pm-muted">Hanya kalimat yang dibacakan (tanpa petunjuk adegan) · {lines.length} bagian · {words} kata · ±{Math.round(words / 2.3)} dtk dibaca santai</small>
@@ -99,8 +99,9 @@ function VoiceOverPanel({ plan, locked, onChange }: { plan: VideoPlan; locked: b
         </div>
         {tips && (
           <ol className="ov-steps">
-            <li>Salin naskah di atas, buka <b>Memo Suara</b> (atau aplikasi rekam lain) di iPhone.</li>
-            <li>Baca dari awal sampai akhir, beri <b>jeda ±1 detik</b> tiap pindah nomor – NEO memotong rekaman di jeda itu.</li>
+            <li><b>Pakai TTS sendiri?</b> Tekan <b>Salin semua</b> → tempel ke aplikasi/situs TTS Anda → unduh hasilnya (MP3/WAV) → tekan <b>Upload voice over</b>. Paragraf kosong di antara bagian membantu TTS memberi jeda.</li>
+            <li><b>Rekam suara sendiri?</b> Salin naskah di atas, buka <b>Memo Suara</b> (atau aplikasi rekam lain) di iPhone.</li>
+            <li>Baca dari awal sampai akhir, beri <b>jeda ±1 detik</b> tiap pindah nomor – NEO memotong rekaman di jeda terdekat (dihitung dari jumlah kata tiap bagian), jadi jeda pendek dari TTS pun cukup.</li>
             <li>Bagikan rekaman → <b>Simpan ke File</b>, lalu tekan <b>Upload voice over</b>. MP3/M4A/WAV, 2 dtk–15 mnt, maks 20 MB.</li>
           </ol>
         )}
@@ -418,7 +419,7 @@ export function VideoStudio({ project, results, onOpenDept }: { project: Project
         <StoryboardPanel projectId={project.id} plan={plan} locked={locked} err={err} pending={!!pending}
           onApprove={async () => { const p = { ...plan, director: plan.director ? { ...plan.director, approvedAt: Date.now() } : plan.director }; setPlan(p); await render(p) }} />
       )}
-      {plan.settings.voice && <VoiceOverPanel plan={plan} locked={locked} onChange={set} />}
+      {(plan.settings.voice || kartun) && <VoiceOverPanel plan={plan} locked={locked} onChange={set} />}
 
       <div className="vd-settings">
         <div className="pm-field" data-style-pick>
