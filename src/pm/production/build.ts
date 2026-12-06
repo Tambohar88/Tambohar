@@ -4,6 +4,7 @@ import { settingsOf } from '../script/catalog'
 import { sceneSlots } from '../visual/scenes'
 import type { DeptId, Project, ResultDoc } from '../types'
 import { audioSettingsOf, defaultVideoSettings, MUSIC, RESOLUTIONS, FORMATS, transition, transitionFromText, TRANSITIONS, TTS_WPS, VOICES, PITCHES, INTONATIONS } from './catalog'
+import { sanitizeKartun } from './kartun'
 import type { AudioSettings, ProdFile, ProdResult, VideoPlan, VideoScene, VideoSettings, VoSegment } from './types'
 
 const r1 = (x: number) => Math.round(x * 10) / 10
@@ -156,6 +157,7 @@ export function sanitizeSettings(s: VideoSettings): VideoSettings {
     music: MUSIC.some((m) => m.id === s.music) ? s.music : 'none',
     musicVolume: Math.max(0, Math.min(100, Math.round(s.musicVolume))),
     voice: !!s.voice,
+    ...(s.style === 'kartun3d' ? { style: 'kartun3d' as const, kartun: sanitizeKartun(s.kartun) } : {}),
   }
 }
 

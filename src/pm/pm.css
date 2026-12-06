@@ -698,3 +698,23 @@
 .pm-choice.hemat { white-space: nowrap; }
 .pm-choice.hemat.on { border-color: #3ddc97; color: #3ddc97; background: rgba(61, 220, 151, 0.1); }
 .pd-hemat-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; font-size: 12px; }
+
+/* Kartun 3D */
+.k3d { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; min-width: 0; padding: 10px; border-radius: 10px; background: rgba(255, 210, 63, 0.06); border: 1px solid rgba(255, 210, 63, 0.25); }
+.k3d select, .k3d .pm-input { max-width: 100%; min-width: 0; }
+.k3d-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.k3d-row .pm-input { flex: 1 1 160px; }
+.k3d-snow { font-size: 12px; display: flex; gap: 4px; align-items: center; }
+.k3d-cast { display: flex; flex-direction: column; gap: 6px; }
+.k3d-member { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 4px; align-items: center; }
+.k3d-member select { min-width: 0; font-size: 12px; }
+.k3d-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.4); cursor: pointer; padding: 0; }
+.k3d-dot.on { border-color: #fff; box-shadow: 0 0 0 2px #3ddc97; }
+.k3d-set { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; border: 1px solid rgba(255, 210, 63, 0.3); }
+@media (max-width: 520px) { .k3d-member { grid-template-columns: 1fr 1fr; } }
+.k3d-member select, .k3d-row .pm-input {
+  width: 100%; min-height: 40px; padding: 0 10px; border-radius: 10px; font: inherit; font-size: 16px; color: var(--white);
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); outline: 0;
+}
+.k3d-member select option { background: #0b1020; }
+.k3d-member .pm-btn { min-height: 40px; }

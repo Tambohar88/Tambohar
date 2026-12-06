@@ -1,0 +1,191 @@
+// NEO AI STUDIO · properti 3D orisinal (primitif three.js, gaya dua-nada + tinta dari engine kartun).
+import * as THREE from "three";
+import { mesh, ctex, rng, V3 } from "../cartoon/engine";
+import { roundTree, house } from "../cartoon/props3d";
+
+const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const C = (r0: number, r1: number, h: number, n = 16) => new THREE.CylinderGeometry(r0, r1, h, n);
+const S = (r: number, d = 2) => new THREE.IcosahedronGeometry(r, d);
+const at = (g: THREE.Object3D, p: V3, ry = 0, s = 1) => { g.position.set(...p); g.rotation.y = ry; g.scale.setScalar(s); return g; };
+
+/** piringan tanah berwarna untuk satu lokasi */
+export const patch = (root: THREE.Group, p: V3, r: number, color: string, speck: string, seed = 3) => {
+  const tex = ctex(512, 512, (g) => {
+    g.fillStyle = color; g.fillRect(0, 0, 512, 512); const q = rng(seed);
+    for (let i = 0; i < 700; i++) { g.fillStyle = speck; g.globalAlpha = 0.1 + 0.18 * q(); const x = q() * 512, y = q() * 512, s = 2 + 7 * q(); g.fillRect(x, y, s, s * 0.6); }
+    g.globalAlpha = 1;
+  }, [r / 6, r / 6]);
+  const m = mesh(new THREE.CircleGeometry(r, 64), "#ffffff", [p[0], 0.005 + seed * 0.0005, p[2]], { rot: [-Math.PI / 2, 0, 0], map: tex, shadow: false });
+  root.add(m); return m;
+};
+/** cincin bukit di sekitar satu lokasi */
+export const ring = (root: THREE.Group, c: V3, cols: string[], r0 = 120, n = 12, seed = 3, hMin = 14, hVar = 22) => {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * 0.95 + (i / (n - 1)) * Math.PI * 1.1 + r() * 0.2, d = r0 + 50 * r(), w = 50 + 60 * r();
+    root.add(mesh(S(1, 3), cols[i % cols.length], [c[0] + Math.cos(a) * d, -4, c[2] + Math.sin(a) * d], { scale: [w, hMin + hVar * r(), w * 0.7], shadow: false }));
+  }
+};
+
+// ---------------- Antartika ----------------
+export const hut = (root: THREE.Group, p: V3, ry = 0, wall = "#7a8a5a", roof = "#5f7044", w = 7, d = 5, h = 3) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(w, h, d), wall, [0, h / 2, 0]));
+  // atap pelana
+  const r1 = mesh(B(w + 0.5, 0.25, d * 0.62), roof, [0, h + 0.75, d * 0.24], { rot: [0.55, 0, 0] });
+  const r2 = mesh(B(w + 0.5, 0.25, d * 0.62), roof, [0, h + 0.75, -d * 0.24], { rot: [-0.55, 0, 0] });
+  g.add(r1, r2);
+  const tri = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, 1.5)]);
+  for (const s of [-1, 1]) g.add(mesh(new THREE.ShapeGeometry(tri), wall, [s * w / 2 * 1.001, h, 0], { rot: [0, s * Math.PI / 2, 0] }));
+  g.add(mesh(B(1.1, 2, 0.1), "#3b2b1f", [w * 0.22, 1, d / 2 + 0.05]));
+  for (const x of [-w * 0.25, w * 0.02]) g.add(mesh(B(0.9, 0.8, 0.08), "#ffd98a", [x, 1.9, d / 2 + 0.05]));
+  // salju di atap
+  g.add(mesh(B(w + 0.6, 0.18, d * 0.3), "#f4f8fc", [0, h + 1.35, 0]));
+  root.add(at(g, p, ry)); return g;
+};
+export const tent = (root: THREE.Group, p: V3, col = "#c24a2e", s = 1, ry = 0) => {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.ConeGeometry(2.6, 3.4, 4), col, [0, 1.7, 0], { rot: [0, Math.PI / 4, 0] }));
+  g.add(mesh(B(1.1, 1.4, 0.05), "#2b2224", [0, 0.7, 1.32]));
+  root.add(at(g, p, ry, s)); return g;
+};
+export const flagpole = (root: THREE.Group, p: V3, cols = ["#d23b35", "#ffffff"], h = 9) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.07, 0.1, h), "#9aa3ad", [0, h / 2, 0]));
+  g.add(mesh(S(0.16), "#e8c45a", [0, h + 0.1, 0]));
+  const tex = ctex(128, 80, (c) => { const n = 6; for (let i = 0; i < n; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(0, (i * 80) / n, 128, 80 / n + 1); } });
+  const flag = mesh(B(2.2, 1.35, 0.04), "#ffffff", [1.12, h - 0.75, 0], { map: tex });
+  g.add(flag);
+  root.add(at(g, p)); return { g, flag };
+};
+export const lamp = (root: THREE.Group, p: V3, h = 3.2) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.06, 0.08, h), "#4a4f5a", [0, h / 2, 0]));
+  const bulb = new THREE.Mesh(S(0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.6, 1.6) }));
+  bulb.position.set(0, h + 0.1, 0); g.add(bulb);
+  root.add(at(g, p)); return g;
+};
+export const crate = (root: THREE.Group, p: V3, s = 1, col = "#a0784a") => { const m = mesh(B(1, 1, 1), col, [p[0], p[1] + s / 2, p[2]], { scale: [s, s, s] }); m.rotation.y = p[0] * 0.7; root.add(m); return m; };
+export const snowcat = (root: THREE.Group, p: V3, ry = 0, col = "#d9752e") => {
+  const g = new THREE.Group();
+  for (const z of [-0.95, 0.95]) g.add(mesh(B(3.6, 0.8, 0.7), "#2f3238", [0, 0.4, z]));
+  g.add(mesh(B(3.4, 1.1, 1.8), col, [0, 1.25, 0]));
+  g.add(mesh(B(1.6, 1.0, 1.7), col, [-0.6, 2.3, 0]));
+  g.add(mesh(B(0.05, 0.6, 1.4), "#a9d2ef", [0.21, 2.35, 0]));
+  root.add(at(g, p, ry)); return g;
+};
+/** kapal penjelajah (lambung, anjungan, cerobong, tiang) */
+export const ship = (root: THREE.Group, p: V3, ry = 0, hull = "#6c7480", s = 1) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(22, 3, 5), hull, [0, 1.2, 0]));
+  g.add(mesh(new THREE.ConeGeometry(2.55, 6, 4), hull, [13.5, 1.2, 0], { rot: [0, 0, -Math.PI / 2], scale: [1, 1, 0.7] }));
+  g.add(mesh(B(22, 0.25, 5.1), "#3a3f48", [0, 0.1, 0]));
+  g.add(mesh(B(20, 0.2, 4.6), "#b9a27a", [0, 2.8, 0]));
+  g.add(mesh(B(5, 2.6, 3.6), "#e8eaee", [-3, 4.2, 0]));
+  g.add(mesh(B(3.6, 1.4, 3.2), "#e8eaee", [-3, 6.2, 0]));
+  for (let i = 0; i < 4; i++) g.add(mesh(B(0.5, 0.4, 0.05), "#2b3442", [-4.4 + i * 0.95, 6.3, 1.62]));
+  g.add(mesh(C(0.7, 0.8, 2.6), "#c94a3a", [1.2, 4.8, 0]));
+  g.add(mesh(C(0.72, 0.72, 0.5), "#22252b", [1.2, 6.2, 0]));
+  g.add(mesh(C(0.09, 0.12, 9), "#5a5f68", [6, 7, 0]));
+  g.add(mesh(B(0.08, 0.08, 4), "#5a5f68", [6, 9.5, 0]));
+  g.add(mesh(B(4, 0.6, 0.3), "#b54a3a", [-8, 3.4, 2.5]));
+  root.add(at(g, p, ry, s)); return g;
+};
+/** pesawat baling-baling bermain ski */
+export const plane = (root: THREE.Group, p: V3, ry = 0, col = "#e07a2e", s = 1) => {
+  const g = new THREE.Group();
+  g.add(mesh(C(0.6, 0.35, 7, 14), "#dfe3e8", [0, 1.6, 0], { rot: [0, 0, Math.PI / 2] }));
+  g.add(mesh(B(1.6, 0.15, 10), col, [0.6, 2.05, 0]));
+  g.add(mesh(B(0.9, 0.12, 3.4), col, [-3.2, 1.75, 0]));
+  g.add(mesh(B(0.9, 1.4, 0.1), col, [-3.3, 2.4, 0]));
+  g.add(mesh(C(0.45, 0.5, 0.5, 12), "#3a3f48", [3.6, 1.6, 0], { rot: [0, 0, Math.PI / 2] }));
+  const prop = new THREE.Group(); prop.position.set(3.9, 1.6, 0);
+  prop.add(mesh(B(0.08, 2.6, 0.22), "#2b2224"), mesh(B(0.08, 0.22, 2.6), "#2b2224"));
+  g.add(prop);
+  for (const z of [-1.2, 1.2]) { g.add(mesh(B(3.2, 0.12, 0.35), "#3a3f48", [0.4, 0.15, z])); g.add(mesh(B(0.12, 1.2, 0.12), "#3a3f48", [0.6, 0.8, z])); }
+  g.add(mesh(new THREE.CircleGeometry(0.45, 20), "#ffffff", [-1.6, 1.62, 0.56])); // lencana generik
+  root.add(at(g, p, ry, s)); return { g, prop };
+};
+/** dinding es raksasa bertekstur retak */
+export const iceWall = (root: THREE.Group, c: V3, w = 90, h = 40, seed = 2) => {
+  const tex = ctex(256, 512, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#9ec3e6"); gr.addColorStop(1, "#5f86c4"); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+    const q = rng(seed); g.strokeStyle = "rgba(30,45,90,0.55)"; g.lineWidth = 3;
+    for (let i = 0; i < 26; i++) { let x = q() * 256, y = 0; g.beginPath(); g.moveTo(x, y); while (y < 512) { y += 20 + 40 * q(); x += (q() - 0.5) * 18; g.lineTo(x, y); } g.stroke(); }
+    g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(0, 0, 256, 22);
+  }, [3, 1]);
+  const q = rng(seed);
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const ww = w / n + 2, hh = h * (0.8 + 0.4 * q()), x = c[0] - w / 2 + (i + 0.5) * (w / n), z = c[2] - q() * 6;
+    root.add(mesh(B(ww, hh, 14), "#ffffff", [x, hh / 2, z], { map: tex }));
+    root.add(mesh(B(ww + 0.6, 1.4, 15), "#e9f1fa", [x, hh + 0.4, z]));
+  }
+};
+export const sea = (root: THREE.Group, c: V3, w = 300, d = 200) => {
+  const tex = ctex(256, 256, (g) => { g.fillStyle = "#2a86c2"; g.fillRect(0, 0, 256, 256); g.strokeStyle = "rgba(180,230,250,0.55)"; g.lineWidth = 3; for (let i = 0; i < 18; i++) { const y = (i * 37) % 256, x = (i * 71) % 256; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 40, y); g.stroke(); } }, [w / 20, d / 20]);
+  const m = mesh(new THREE.PlaneGeometry(w, d), "#ffffff", [c[0], 0.03, c[2] - d / 2], { rot: [-Math.PI / 2, 0, 0], map: tex, shadow: false });
+  root.add(m); return m;
+};
+export const iceChunk = (root: THREE.Group, p: V3, s = 1, seed = 1) => { const q = rng(seed); root.add(mesh(S(1, 0), "#e3eef8", [p[0], 0.3 * s, p[2]], { scale: [2 * s * (0.8 + 0.5 * q()), 1.4 * s, 1.6 * s], rot: [0, q() * 6, 0] })); };
+/** penguin 3D sederhana */
+export const penguin = (root: THREE.Group, p: V3, ry = 0, s = 1) => {
+  const g = new THREE.Group();
+  g.add(mesh(S(0.5, 3), "#22252e", [0, 0.62, 0], { scale: [0.75, 1.25, 0.7] }));
+  g.add(mesh(S(0.42, 3), "#f6f4ee", [0, 0.58, 0.16], { scale: [0.6, 1.05, 0.55] }));
+  g.add(mesh(S(0.28, 3), "#22252e", [0, 1.32, 0.02]));
+  g.add(mesh(new THREE.ConeGeometry(0.08, 0.26, 8), "#f0a23a", [0, 1.3, 0.32], { rot: [Math.PI / 2, 0, 0] }));
+  for (const x of [-0.1, 0.1]) g.add(mesh(S(0.045, 1), "#ffffff", [x, 1.4, 0.24]));
+  for (const x of [-0.14, 0.14]) g.add(mesh(B(0.16, 0.05, 0.22), "#f0a23a", [x, 0.03, 0.1]));
+  root.add(at(g, p, ry, s)); return g;
+};
+
+// ---------------- Desa ----------------
+export const village = { house, roundTree };
+export const rice = (root: THREE.Group, c: V3, w = 60, d = 40) => {
+  const tex = ctex(256, 64, (g) => { g.fillStyle = "#7fc25a"; g.fillRect(0, 0, 256, 64); for (let i = 0; i < 80; i++) { g.strokeStyle = i % 3 ? "#5fa046" : "#a6db78"; g.lineWidth = 2; const x = (i * 23) % 256; g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 2, 0); g.stroke(); } }, [w / 4, 1]);
+  for (let z = c[2] - d; z <= c[2] - 4; z += 2.2) root.add(mesh(B(w, 0.5, 1.6), "#ffffff", [c[0], 0.25, z], { map: tex }));
+  for (let z = c[2] - d; z <= c[2] - 4; z += 2.2) root.add(mesh(B(w, 0.04, 0.6), "#6aa3c9", [c[0], 0.03, z + 1.1], { shadow: false }));
+};
+export const stall = (root: THREE.Group, p: V3, col = "#d9453a", ry = 0) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(3, 0.9, 1.4), "#a0784a", [0, 0.45, 0]));
+  for (const x of [-1.4, 1.4]) for (const z of [-0.6, 0.6]) g.add(mesh(C(0.05, 0.05, 2.6), "#6b4a32", [x, 1.3, z]));
+  const tex = ctex(128, 32, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#ffffff" : col; c.fillRect(i * 16, 0, 16, 32); } });
+  g.add(mesh(B(3.4, 0.12, 1.9), "#ffffff", [0, 2.6, 0.1], { rot: [0.18, 0, 0], map: tex }));
+  const q = rng(Math.round(p[0] * 7 + p[2]));
+  for (let i = 0; i < 6; i++) g.add(mesh(S(0.18, 1), ["#e0b93a", "#d9453a", "#7fbf4a", "#e07a2e"][i % 4], [-1.1 + i * 0.44, 1.0, (q() - 0.5) * 0.6]));
+  root.add(at(g, p, ry)); return g;
+};
+export const palm = (root: THREE.Group, p: V3, s = 1) => {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) g.add(mesh(C(0.2, 0.24, 1.3, 8), "#9a7a52", [0.08 * i, 0.65 + i * 1.25, 0], { rot: [0, 0, -0.06] }));
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(mesh(B(3.2, 0.1, 0.7), "#4f9a42", [Math.cos(a) * 1.5 + 0.5, 7.6, Math.sin(a) * 1.5], { rot: [0, -a, -0.45] })); }
+  root.add(at(g, p, 0, s)); return g;
+};
+
+// ---------------- Kota ----------------
+export const building = (root: THREE.Group, p: V3, w = 8, d = 8, h = 20, col = "#c9b49a", seed = 1) => {
+  const q = rng(seed);
+  const tex = ctex(128, 256, (g) => { g.fillStyle = col; g.fillRect(0, 0, 128, 256); for (let y = 10; y < 250; y += 22) for (let x = 10; x < 120; x += 26) { g.fillStyle = q() > 0.75 ? "#ffe39a" : "#3d5a7a"; g.fillRect(x, y, 16, 13); } }, [Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 12))]);
+  root.add(mesh(B(w, h, d), "#ffffff", [p[0], h / 2, p[2]], { map: tex }));
+  root.add(mesh(B(w + 0.4, 0.4, d + 0.4), "#5a5f68", [p[0], h + 0.2, p[2]]));
+};
+export const road = (root: THREE.Group, c: V3, len = 300, w = 9, rx = 0) => {
+  const tex = ctex(256, 256, (g) => { g.fillStyle = "#4a4d55"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#f2efe6"; for (let y = 0; y < 256; y += 64) g.fillRect(122, y, 12, 34); }, [1, len / 12]);
+  root.add(mesh(new THREE.PlaneGeometry(w, len), "#ffffff", [c[0], 0.02, c[2]], { rot: [-Math.PI / 2, 0, rx], map: tex, shadow: false }));
+};
+export const car = (root: THREE.Group, p: V3, col = "#3f6fb5", ry = 0) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(3.8, 0.9, 1.7), col, [0, 0.75, 0]));
+  g.add(mesh(B(2, 0.75, 1.55), col, [-0.2, 1.55, 0]));
+  g.add(mesh(B(2.02, 0.5, 1.4), "#a9d2ef", [-0.2, 1.6, 0]));
+  for (const x of [-1.2, 1.2]) for (const z of [-0.85, 0.85]) g.add(mesh(C(0.38, 0.38, 0.3, 14), "#22252b", [x, 0.38, z], { rot: [Math.PI / 2, 0, 0] }));
+  root.add(at(g, p, ry)); return g;
+};
+export const bench = (root: THREE.Group, p: V3, ry = 0) => {
+  const g = new THREE.Group();
+  g.add(mesh(B(2.2, 0.12, 0.6), "#a0784a", [0, 0.55, 0]), mesh(B(2.2, 0.5, 0.1), "#a0784a", [0, 0.9, -0.28]));
+  for (const x of [-0.9, 0.9]) g.add(mesh(B(0.1, 0.55, 0.5), "#3a3f48", [x, 0.27, 0]));
+  root.add(at(g, p, ry)); return g;
+};

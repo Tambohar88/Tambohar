@@ -2,3 +2,5 @@ node_modules
 dist
 *.tsbuildinfo
 data/
+tools/kartun/public/neo/
+__pycache__/

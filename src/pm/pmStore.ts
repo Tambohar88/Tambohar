@@ -24,6 +24,7 @@ import { normalizeResult } from './research/validate'
 import { researchToText } from './research/toText'
 import type { AudioSettings, ProductionJob, VideoPlan, VoSegment } from './production/types'
 import { normalizeProdResult, resultSummary, sanitizeSettings } from './production/build'
+import { autoK3d, sanitizeK3d } from './production/kartun'
 import { deleteAsset } from './production/media'
 import { isSocialProject, social, socialOf } from './social/catalog'
 import { buildSocialPrompt, contentFromPack, packToText, parsePack, postHash, SECTION_LABEL as SOCIAL_LABEL } from './social/pack'
@@ -809,7 +810,7 @@ export async function createProduction(
     updatedAt: now,
     audio: data.audio,
     ...(kind === 'audio' ? { segments: data.segments!.map((s) => ({ ...s, text: s.text.slice(0, 4000) })) } : {}),
-    ...(kind === 'video' ? { video: { settings: sanitizeSettings(data.plan!.settings), scenes: data.plan!.scenes } } : {}),
+    ...(kind === 'video' ? { video: videoForJob(data.plan!) } : {}),
     scriptV: data.scriptV ?? null,
     result: null,
     linkedV: null,
@@ -1122,4 +1123,12 @@ if (import.meta.env.DEV) {
   import('./ai/registry').then(({ registerTextProvider }) => {
     ;(window as unknown as Record<string, unknown>).__pm = { store: pm, registerTextProvider }
   })
+}
+
+/** salinan rencana untuk pekerjaan render; Kartun 3D: setiap adegan membawa pengaturan 3D lengkap (diatur atau tebakan) */
+function videoForJob(plan: VideoPlan) {
+  const settings = sanitizeSettings(plan.settings)
+  if (settings.style !== 'kartun3d') return { settings, scenes: plan.scenes.map(({ k3d: _k, ...s }) => s) }
+  const inc = plan.scenes.filter((s) => s.include)
+  return { settings, scenes: plan.scenes.map((s) => ({ ...s, k3d: sanitizeK3d(s.k3d) ?? autoK3d(s, Math.max(0, inc.indexOf(s)), inc.length, settings.kartun!.world) })) }
 }

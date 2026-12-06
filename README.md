@@ -181,3 +181,29 @@ Saat aktif, perintah yang disalin ke chat Claude memakai alur singkat [`docs/HEM
 - Untuk riset: maksimal 3 pencarian, 5 sumber, dan ringkasan pendek.
 
 Tip: kumpulkan beberapa pekerjaan, lalu kirim satu perintah "semua" di chat baru. Chat baru tidak membawa riwayat panjang.
+
+## Kartun 3D (gaya video baru)
+
+Di **Studio Video**, pilih **Gaya visual → Kartun 3D**. Hasilnya video tegak 9:16 1080p untuk Shorts, Reels dan TikTok.
+
+**Apa yang dibuat**
+- Dunia 3D orisinal bergaris tinta.
+- Tokoh khas NEO: blangkon batik dengan hiasan emas, mata cokelat besar, pipi merona, syal bergaris, jaket berkancing emas, sarung tangan putih. Tokoh wanita memakai hijab.
+- Kamera bergerak, label berwarna, judul pembuka, dan subtitle karaoke (kata aktif kuning).
+
+**Pengaturan**
+- **Video:** dunia utama (Antartika / Desa / Kota / Pantai), label topik (pita merah), dan judul pembuka 2 baris.
+- **Per adegan:**
+  - Lokasi 3D (13 lokasi; untuk Antartika ada markas, kapal & pesawat, dinding es, padang es + penguin, tanah hijau).
+  - Kamera: lebar, sedang, dekat, udara, memutar, menggeser, naik.
+  - Cahaya siang/senja dan salju.
+  - Sampai 5 tokoh (penjelajah, pelaut, perwira, ilmuwan, warga, wanita berhijab, anak, tentara, penguin) dengan ekspresi dan gerakan.
+  - Label di layar.
+- Semua otomatis ditebak dari isi adegan, dan bisa diubah.
+
+**Cara kerja render**
+- Render tetap lewat Claude di chat dengan satu perintah: `tools/production/hemat.py`.
+- `tools/production/kartun.py` menyusun data cerita lalu menjalankan komposisi Remotion `NEO` di `tools/kartun`, yaitu engine kartun 3D (three.js) plus `src/neo/*`: lokasi, tokoh, kamera, teks.
+- Tidak ada kode animasi yang ditulis per video, jadi hemat token.
+- Video dirender dalam beberapa bagian paralel (satu per inti CPU), lalu digabung dengan audio (VO + musik + efek suara).
+- Perkiraan waktu render di container cloud 4 inti: ± 25 detik per 1 detik video.

@@ -10,7 +10,9 @@
  * 3. Aplikasi memutar & menawarkan unduhan file asli itu (bisa dibuka dari iPhone).
  * Aplikasi TIDAK PERNAH membuat/menampilkan file hasil sendiri: hanya aset yang benar-benar ada.
  */
+import type { K3dScene, KartunSettings } from './kartun'
 export type ProdKind = 'audio' | 'video'
+export type VideoStyle = 'standar' | 'kartun3d'
 export type ProdStatus = 'queued' | 'running' | 'done' | 'failed'
 export type VoiceId = 'pria' | 'wanita'
 export type PitchLevel = 'rendah' | 'normal' | 'tinggi'
@@ -58,6 +60,8 @@ export interface VideoScene {
   transition: TransitionId
   include: boolean
   media: MediaRef | null
+  /** Kartun 3D: lokasi, kamera, tokoh & label adegan (kosong = tebakan otomatis) */
+  k3d?: K3dScene
 }
 
 export interface VideoSettings {
@@ -69,6 +73,9 @@ export interface VideoSettings {
   musicVolume: number
   /** sertakan voice over TTS */
   voice: boolean
+  /** gaya visual: standar (klip/gambar + kartu teks) atau kartun3d (dunia 3D + tokoh NEO) */
+  style?: VideoStyle
+  kartun?: KartunSettings
 }
 
 /** rencana edit yang disimpan di proyek (bisa diubah kapan saja sebelum dirender) */

@@ -448,6 +448,9 @@ def run_video(job, media_dir, outdir, tmp):
     if not scenes:
         raise RuntimeError('tidak ada adegan yang disertakan')
     use_voice = st.get('voice', True)
+    kartun3d = st.get('style') == 'kartun3d'
+    if kartun3d:  # kartun 3D: potongan keras antaradegan (kamera yang bergerak)
+        scenes = [dict(s, transition='potong') for s in scenes]
     # 1) VO per adegan + durasi akhir adegan
     plan, warnings = [], []
     for i, s in enumerate(scenes):
@@ -476,7 +479,7 @@ def run_video(job, media_dir, outdir, tmp):
     n = int(math.ceil(total * SR))
     voice = np.zeros(n, np.float32)
     cues = []
-    max_words = 6
+    max_words = 4 if kartun3d else 6
     for p in plan:
         if p['vo']:
             x = read_wav(p['vo'])
@@ -516,10 +519,36 @@ def run_video(job, media_dir, outdir, tmp):
     short = 1080 if res == '1080p' else 720
     long_ = 1920 if res == '1080p' else 1280
     srt_files = []
-    for aspect in st.get('formats') or ['9:16']:
+    formats = st.get('formats') or ['9:16']
+    if kartun3d:
+        if '16:9' in formats:
+            warnings.append('Kartun 3D dibuat tegak 9:16 (Shorts/Reels/TikTok); format 16:9 dilewati')
+        formats, res = ['9:16'], '1080p'
+    for aspect in formats:
         W, H = (short, long_) if aspect == '9:16' else (long_, short)
+        if kartun3d:
+            W, H = 1080, 1920
         tag = aspect.replace(':', 'x')
         log(f'Render {aspect} {W}×{H}…')
+        if kartun3d:
+            import kartun
+            budget = MAX_FILE * 8 / total - 180_000
+            vbr = int(max(600_000, min(8_000_000, budget)))
+            mp4 = os.path.join(outdir, f'{base}-{tag}-kartun3d.mp4')
+            kartun.render(job, st, plan, cues, mixnorm, total, mp4, log, vbr)
+            size = os.path.getsize(mp4)
+            if size > MAX_FILE:
+                raise RuntimeError(f'file {aspect} terlalu besar ({size / 1e6:.1f} MB)')
+            poster = os.path.join(outdir, f'{base}-{tag}-poster.jpg')
+            sh(['ffmpeg', '-v', 'error', '-y', '-ss', f'{min(2.0, total / 2):.2f}', '-i', mp4, '-frames:v', '1', '-q:v', '4', '-vf', f'scale={W // 2}:{H // 2}', poster])
+            d = duration_of(mp4)
+            files.append({'path': mp4, 'role': 'video', 'format': 'mp4', 'aspect': aspect, 'width': W, 'height': H, 'durationSec': round(d, 2),
+                          'label': 'Video Kartun 3D 9:16 1080p (Shorts/Reels/TikTok)', 'posterPath': poster})
+            srt = os.path.join(tmp, f'subtitle-{tag}.srt')
+            write_srt(srt, cues)
+            srt_files.append((f'subtitle-{tag}.srt', srt))
+            log(f'{aspect}: {d:.1f} dtk · {size / 1e6:.1f} MB · Kartun 3D')
+            continue
         segs, kinds = [], []
         for i, p in enumerate(plan):
             f = os.path.join(tmp, f'{tag}-s{i}.mp4')
@@ -586,7 +615,7 @@ def run_video(job, media_dir, outdir, tmp):
     timeline = [{'key': p['scene'].get('key', str(i)), 'label': p['scene'].get('label', ''), 'start': round(p['start'], 2), 'end': round(p['start'] + p['dur'], 2)} for i, p in enumerate(plan)]
     for w in warnings:
         log('⚠ ' + w)
-    engines = [ENGINE_VIDEO] + ([ENGINE_TTS] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
+    engines = (['Kartun 3D NEO (Remotion + three.js)'] if kartun3d else [ENGINE_VIDEO]) + ([ENGINE_TTS] if use_voice else []) + ([ENGINE_MUSIC] if music is not None else [])
     return files, round(total, 2), timeline, engines, warnings
 
 

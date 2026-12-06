@@ -23,7 +23,7 @@ yang tampil di aplikasi hanyalah file yang benar-benar dirender di sini lalu diu
 3. **Klaim** – `db_write` merge `{status:"running", startedAt, updatedAt, worker:"Claude Code"}` dengan `ifVersion`.
 4. **Simpan job** – tulis isi dokumen ke `job.json` (persis, jangan diubah). Perhatikan `note` (catatan render ulang) – terapkan dengan mengubah pengaturan di `job.json` hanya bila catatan memintanya secara jelas.
 5. **Unduh media** (khusus video) – untuk tiap `media.assetId`: `read_asset` (bagian 4 MiB bila besar, gabungkan, cek sha256) → simpan sebagai `media/<assetId>.<ext>`.
-6. **Render** – `python3 tools/production/render.py job.json media out`. Periksa `out/manifest.json` (durasi, peringatan, log). Ambil 2–3 bingkai dengan ffmpeg dan **lihat** hasilnya sebelum diunggah.
+6. **Render** – (gaya `kartun3d`: `render.py` otomatis memakai `tools/kartun` lewat `tools/production/kartun.py`; perlu `npm ci` di `tools/kartun` dan Chromium headless)  `python3 tools/production/render.py job.json media out`. Periksa `out/manifest.json` (durasi, peringatan, log). Ambil 2–3 bingkai dengan ffmpeg dan **lihat** hasilnya sebelum diunggah.
 7. **Unggah** – `upload_asset` semua file di `out/` kecuali `manifest.json` (maks 10 file per panggilan, ≤ 32 MiB per file). Ekstensi yang dipakai: `.mp4` (video & pratinjau audio AAC), `.zip` (paket MP3/WAV/SRT, tanpa kompresi), `.jpg` (poster).
    Catat `{nama file: opaque_id}` ke `uploads.json`.
 8. **Tulis hasil** – `python3 tools/production/result.py out/manifest.json uploads.json` → `db_write` merge `{status:"done", finishedAt, updatedAt, error:null, result:<keluaran>}` dengan `ifVersion`.
