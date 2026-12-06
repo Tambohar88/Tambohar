@@ -24,12 +24,15 @@ const DEV_K = () => (import.meta.env.DEV ? Number((window as unknown as { __trav
  */
 export function Commute({ id, children }: { id: RobotId; children: ReactNode }) {
   const work = useRobotWork()[id]
-  const wantDesk = work?.state === 'working'
+  // ada pekerjaan (dikerjakan ATAU menunggu di antrean) → robot duduk di komputernya
+  const wantDesk = !!work
   const outer = useRef<THREE.Group>(null)
   const inner = useRef<THREE.Group>(null)
   const st = useMemo(() => ({ home: new V2(), cur: new V2(), yaw: 0, route: [] as THREE.Vector2[], goal: 'home' as 'home' | 'desk', away: false }), [])
   const want = useRef(false)
   want.current = wantDesk
+  const waiting = useRef(false)
+  waiting.current = work?.state === 'waiting'
   const spot = WORK_SPOTS[id]
   const sid = robotSelectId(id)
 
@@ -107,7 +110,7 @@ export function Commute({ id, children }: { id: RobotId; children: ReactNode }) 
       }
     }
     const live = ROBOT_LIVE[sid]
-    if (live && st.away) live.status = T.atDesk ? (spot.seat ? `Duduk bekerja di ${spot.desk}` : `Bekerja di ${spot.desk}`) : st.goal === 'desk' ? `Menuju ${spot.desk}` : 'Kembali ke area robot'
+    if (live && st.away) live.status = T.atDesk ? (spot.seat ? `Duduk ${waiting.current ? 'menunggu' : 'bekerja'} di ${spot.desk}` : `Bekerja di ${spot.desk}`) : st.goal === 'desk' ? `Menuju ${spot.desk}` : 'Kembali ke area robot'
   })
   return (
     <group ref={outer} name={sid + '-commute'}>
